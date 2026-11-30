@@ -87,6 +87,14 @@ def test_vetoed_onsite_offer_is_labelled_and_penalized():
     assert v.score == 65
 
 
+def test_all_broken_rules_are_listed():
+    v = verdict(workload="unspecified", work_mode="hybrid", office_city="Wrocław", office_days_per_month=16)
+    assert v.reject_reason == (
+        "pełny etat / brak informacji o wymiarze; hybryda poza Poznaniem; "
+        "hybryda częściej niż 2 dni w miesiącu"
+    )
+
+
 def test_unknowns_never_reject():
     v = verdict(b2b_possible="unknown", work_mode="unknown", seniority="unknown")
     assert v.reject_reason is None

@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# Candidate profile (CV summary) stays local
+profile/profile.md
+
 # Python
 __pycache__/
 *.py[cod]

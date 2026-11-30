@@ -28,16 +28,35 @@ LLM is used for:
 
 Order matters: cheap filters and dedup before the LLM, so only surviving offers cost tokens.
 
-## Foreign and hybrid offers (score penalties)
+## Scoring (stage 5, `scoring.py`, `rates.py`, `quiet.py`)
 
-`normalize` sets `is_foreign` and `work_mode` from location / hiring entity (rule-based
-first, the LLM classification may correct it). `scoring` subtracts configurable penalties
-from the LLM score — `FOREIGN_SCORE_PENALTY=15` and `HYBRID_SCORE_PENALTY=15`, cumulative,
-floor 0 — and keeps both raw and final scores for later calibration. `notify` renders the
-🌍 Zagraniczna label. Penalised offers are never reordered.
+Split of responsibilities: **the LLM only reads the offer, code decides.**
 
-Hybrid outside Poznań is rejected by `filters` only when the LLM is confident about it;
-otherwise the offer passes tagged "uncertain".
+1. `filters.reject_reason` (before the LLM, free): non-programming titles (QA, PM, PO,
+   designer, analyst, support, admin, DevOps/SRE, SAP/Salesforce/ServiceNow, sales…),
+   junior/intern titles without a salary, and B2B-only salaries below 80 PLN/h.
+2. `Scorer.assess` (Claude, default `claude-haiku-5-5`, effort `low`, structured output
+   via `messages.parse` + Pydantic `Assessment`): B2B possible, workload (part-time /
+   full-time negotiable / full-time / unspecified), flexible hours, work mode, office city
+   and days per month, seniority, B2B rate (min/max/currency/unit), required English level,
+   other required language, stack fit (match / open / partial / none), pure DevOps,
+   `fit_score` 0–100 and a Polish one-line summary. "unknown"/null when not stated.
+   The system prompt = instructions + `profile/profile.md`, cached (`cache_control`).
+3. `apply_rules` turns the assessment into a verdict using the owner's criteria
+   (`REQUIREMENTS.md`): rejections only on definite values (never on "unknown"); penalties
+   foreign −15, Poznań hybrid −15, English C1+ −15 (cumulative, floor 0); labels for
+   part-time, flexible hours, hybrid, C1+, foreign and uncertain fields.
+4. Rates: `rates.hourly_pln` converts any currency/period to PLN/h (NBP table A, cached
+   daily in `kv`; month = 168 h, day = 8 h, year = 2016 h).
+5. `pipeline.score_pending` stores the verdict (`filter_reason = "llm: …"` for rejections).
+   No API key → offers are delivered unscored ("❔ Bez oceny"). API errors retry next cycle;
+   after 3 failed attempts the offer is delivered unscored. `MAX_LLM_CALLS_PER_DAY`
+   (default 500) caps spend; over the cap offers wait for the next day.
+6. Delivery: only scored offers are sent, still in discovery order. Sound only for final
+   score ≥ 80 outside quiet hours 23:00–08:30 Warsaw time; after 08:30 one digest message
+   with sound lists the 80+ offers delivered during the night.
+
+`poll --no-notify` stores offers only — no Telegram and no paid LLM calls.
 
 ## Deduplication (stage 4, `dedup.py`, no LLM)
 
@@ -56,7 +75,7 @@ otherwise the offer passes tagged "uncertain".
    - 0.7 ≤ score < 0.9 → **possible duplicate**: new offer with `possible_duplicate_of`,
      delivered with "⚠️ Możliwy duplikat: <link>" (never hidden).
 5. Not covered: the same client offer posted by different agencies (different company
-   names). An LLM check for borderline cases can be added in stage 5.
+   names). An LLM check for borderline cases is a possible later addition.
 
 Live check 2026-11-30: 40 nofluffjobs offers vs. justjoin.it candidates → 7 correct
 duplicates, 0 false merges.
@@ -75,11 +94,11 @@ duplicates, 0 false merges.
 | `scheduler` | Polling loop per source, health checks |
 | `db` | SQLite schema and access |
 
-Implemented so far (stages 1–2): `sources/` (justjoin, nofluffjobs, solidjobs),
-`normalize` (inside `sources/jsonld.py`), `filters` (stack keywords only), `notify`
-(client + formatting), `db`, plus `pipeline`, `http`, `models`, `config` and `cli`
-(`poll --loop` acts as the scheduler), `bot` (stage 3) and `dedup` (stage 4).
-Still planned: `scoring`.
+Implemented (stages 1–5): `sources/` (justjoin, nofluffjobs, solidjobs), `normalize`
+(inside `sources/jsonld.py`), `filters` (cheap pre-filter), `notify` (client +
+formatting), `db`, `pipeline`, `http`, `models`, `config`, `cli` (`poll --loop` acts as
+the scheduler), `bot` (stage 3), `dedup` (stage 4), `scoring`, `rates`, `quiet`
+(stage 5). Still planned: email-alert sources (stage 6), health checks (stage 7).
 
 ### Telegram bot (stage 3)
 
@@ -105,8 +124,9 @@ because poller and bot write concurrently.
 2. First run of a source: all URLs go to `seen_urls` silently (baseline).
 3. Later runs: unseen URLs (max 300 per cycle) are fetched one by one with a 1 s delay;
    JSON-LD → `Offer` → `offers` + `sightings`. Fetch errors leave the URL unseen for retry.
-4. `filters.reject_reason` sets `offers.filter_reason` (kept for later calibration).
-5. `deliver_pending` sends every unfiltered, undelivered offer in id (discovery) order and
+4. `filters.reject_reason` sets `offers.filter_reason` (kept for later calibration);
+   since stage 5 the remaining offers are scored by the LLM (see Scoring).
+5. `deliver_pending` sends every unfiltered, scored, undelivered offer in id (discovery) order and
    sets status `shown`; `refresh_messages` then edits messages of offers that gained new
    sightings (text + current status keyboard). Telegram failures leave work pending for
    the next cycle.
@@ -118,11 +138,14 @@ Since stage 4, step 3 runs `dedup.find_match` before storing a new offer (see be
 - `offers` — one row per unique offer; normalized fields, `is_foreign`, current `status`,
   `filter_reason` (why it was not delivered), `notified_at` / `message_id`, dedup keys
   (`company_key`, `title_key`), `possible_duplicate_of`, `repost_of`, `needs_refresh`
-  (message must be re-rendered after a new sighting).
+  (message must be re-rendered after a new sighting), scoring (`scored_at`,
+  `score_attempts`, `assessment` JSON, `raw_score`, `score`, `hourly_min`/`hourly_max`
+  in PLN/h, `labels` JSON, `summary`).
 - `seen_urls` — every URL a source listed (incl. the silent baseline), per source.
 - `source_state` — baseline time, last poll time and last error per source (input for
   health monitoring later).
-- `kv` — small key/value store (e.g. Telegram update offset).
+- `kv` — small key/value store (Telegram update offset, NBP rates, daily LLM call count,
+  last morning digest).
 - `sightings` — every publication of an offer on a source (`UNIQUE(source, external_id)`);
   multiple sightings per offer = "also seen on".
 - `status_events` — append-only history of status changes with optional reason
@@ -130,15 +153,18 @@ Since stage 4, step 3 runs `dedup.find_match` before storing a new offer (see be
 
 ## Stack
 
-- Python, SQLite (proposed, awaiting confirmation), `requests`/`httpx`, Playwright where
-  a site needs a browser, Anthropic Python SDK (`claude-haiku-5-5`), Telegram Bot API.
+- Python 3.12, SQLite (stdlib, WAL), `httpx`, Anthropic Python SDK 2.x
+  (`claude-haiku-5-5`, configurable via `ANTHROPIC_MODEL`), Pydantic (structured output),
+  `tzdata` (Warsaw time on Windows/Docker), Telegram Bot API.
 - Docker Compose for both local runs and the VPS.
 - Secrets in `.env`.
 
 ## Estimated cost
 
-- LLM: a few USD/month (tens to ~150 offers/day reaching the model). Hard cap: 10 USD/month
-  spending limit in Claude Console, no auto-reload.
+- LLM (Haiku 5.5, $0.10 / $0.50 per 1M tokens): estimated ~$3–8/month for ~150–300
+  offers/day reaching the model (~4k input + ~400 output tokens each, profile cached).
+  Hard caps: `MAX_LLM_CALLS_PER_DAY` and the 10 USD/month limit in Claude Console.
+  Opus 5.5 would cost roughly 40× more (~$50+/month), so it is not the default.
 - VPS: ~4–5 EUR/month (e.g. Hetzner), only from the deployment stage.
 
 ## Candidate sources (to be verified in source discovery)

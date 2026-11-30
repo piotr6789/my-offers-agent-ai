@@ -35,7 +35,14 @@ reason — re-open a decision only with new information.
 | 28 | 2026-11-30 | Bot as a separate long-polling process sharing SQLite (WAL); every status change undoable | Taps must be handled in seconds while polling sleeps 15 min; owner confirms everything and can correct mistakes |
 | 29 | 2026-11-30 | Dedup without LLM: company key + word-set title similarity with synonyms and a seniority guard; thresholds 0.9 duplicate / 0.7 possible; repost after 30 days | Character-level similarity confused Java/JavaScript and Mid/Senior; word sets with a seniority guard gave 7/7 correct merges and no false merges on live data |
 | 30 | 2026-11-30 | justjoin.it discovery = newest-offers listing every cycle + daily sitemap via conditional GET | Sitemap alone delays offers up to 24 h; the listing page is public and allowed by robots.txt |
+| 31 | 2026-11-30 | LLM only extracts facts (structured output); all reject/penalty decisions are code rules from the owner's criteria | Predictable, testable without paid API, easy to change one rule without re-prompting |
+| 32 | 2026-11-30 | Default model `claude-haiku-5-5`, effort `low`, configurable via `ANTHROPIC_MODEL`; daily call cap | Owner's 10 USD/month budget: Haiku ~$3–8/month vs ~$50+/month for Opus 5.5 |
+| 33 | 2026-11-30 | Stack-keyword pre-filter replaced by a non-dev-title / junior-without-rate / low-B2B-rate pre-filter | Owner accepts "any backend tech" and AI-any-language offers, which keyword matching would drop |
+| 34 | 2026-11-30 | B2B offers without stated hours are rejected (assumed full time); full time with an explicit option of fewer hours is accepted | Owner's explicit decision (max 3/4 FTE) |
+| 35 | 2026-11-30 | CV summary kept in gitignored `profile/profile.md` without contact data or employer names | Profile is sent to the API with each offer; it should not live on GitHub |
+| 36 | 2026-11-30 | No API key / repeated API failures → offer delivered unscored ("❔ Bez oceny") instead of being held back | Recall first: the owner must never lose an offer because of the model |
 
 ## Proposed, awaiting confirmation
 
-- Quiet hours behaviour: silent at night, 80+ sound notification deferred to 08:30.
+- Nothing pending (quiet-hours behaviour confirmed 2026-11-30: silent at night, one
+  morning digest with sound for 80+ offers).

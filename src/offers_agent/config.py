@@ -17,6 +17,9 @@ class Settings:
     telegram_chat_id: str
     anthropic_api_key: str
     db_path: Path
+    anthropic_model: str = "claude-haiku-5-5"
+    profile_path: Path = Path("profile/profile.md")
+    max_llm_calls_per_day: int = 500
 
     def require(self, *names: str) -> None:
         missing = [n for n in names if not getattr(self, n)]
@@ -33,4 +36,7 @@ def load_settings(env_file: Path | None = None) -> Settings:
         telegram_chat_id=os.getenv("TELEGRAM_CHAT_ID", "").strip(),
         anthropic_api_key=os.getenv("ANTHROPIC_API_KEY", "").strip(),
         db_path=Path(os.getenv("DB_PATH", "data/offers.db")),
+        anthropic_model=os.getenv("ANTHROPIC_MODEL", "claude-haiku-5-5").strip(),
+        profile_path=Path(os.getenv("PROFILE_PATH", "profile/profile.md")),
+        max_llm_calls_per_day=int(os.getenv("MAX_LLM_CALLS_PER_DAY", "500")),
     )

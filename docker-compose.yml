@@ -4,8 +4,10 @@ services:
     env_file: .env
     environment:
       DB_PATH: /app/data/offers.db
+      PROFILE_PATH: /app/profile/profile.md
     volumes:
       - ./data:/app/data
+      - ./profile:/app/profile:ro
     # Poll all sources every 15 minutes and deliver new offers to Telegram.
     command: ["poll", "--loop", "--interval", "15"]
     restart: unless-stopped

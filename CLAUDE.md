@@ -10,10 +10,11 @@ clearly violate critical criteria, scores the rest with an LLM (informational on
 pushes them to Telegram in the order they were found. The owner decides and applies
 manually; the agent only records the status the owner reports via Telegram buttons.
 
-Status: **stage 4 done** — direct sources justjoin.it, nofluffjobs.com, solid.jobs are
-polled, deduplicated across sources (sightings, possible duplicates, reposts), stored,
-pre-filtered by stack keywords and delivered to Telegram with status buttons handled by a
-separate bot process (all silent, no scoring yet).
+Status: **stage 5 code done** (live API check pending credits) — direct sources
+justjoin.it, nofluffjobs.com, solid.jobs are polled, deduplicated, pre-filtered, scored by
+Claude (facts extracted by the LLM, decisions made by code rules from the owner's
+criteria) and delivered to Telegram with status buttons, sound for 80+ outside quiet
+hours and a morning digest. Without `ANTHROPIC_API_KEY` offers go out unscored.
 See `docs/ROADMAP.md`.
 
 ## Commands
@@ -23,7 +24,7 @@ See `docs/ROADMAP.md`.
 .\.venv\Scripts\python -m pytest -q                 # tests
 .\.venv\Scripts\offers-agent init-db                # create data/offers.db
 .\.venv\Scripts\offers-agent check-telegram --silent
-.\.venv\Scripts\offers-agent poll --no-notify        # one cycle, store only
+.\.venv\Scripts\offers-agent poll --no-notify        # one cycle, store only (no Telegram, no LLM)
 .\.venv\Scripts\offers-agent poll --source justjoin  # one cycle for one source, with Telegram
 .\.venv\Scripts\offers-agent bot                     # handle Telegram buttons/commands
 docker compose up -d --build                        # 24/7: services agent (poll) + bot
@@ -45,8 +46,12 @@ later polls fetch and deliver only URLs not seen before.
 | `src/offers_agent/http.py` | `PoliteClient`: honest user agent, delay between requests |
 | `src/offers_agent/sources/` | `Source` interface, JSON-LD + sitemap helpers, one module per site |
 | `src/offers_agent/dedup.py` | Company/title keys, title similarity, duplicate / possible / repost matching |
-| `src/offers_agent/filters.py` | Recall-first pre-filter (owner's stack keywords) |
-| `src/offers_agent/pipeline.py` | `poll_source` (discover → fetch new → dedup → store → filter), `deliver_pending`, `refresh_messages` |
+| `src/offers_agent/filters.py` | Cheap pre-filter before the LLM (non-dev titles, junior w/o rate, low B2B rate); stack keywords for display |
+| `src/offers_agent/scoring.py` | `Assessment` schema, `Scorer` (Claude structured output), `apply_rules` (owner's criteria → reject / penalties / labels) |
+| `src/offers_agent/rates.py` | NBP exchange rates, any rate → PLN/h |
+| `src/offers_agent/quiet.py` | Quiet hours 23:00–08:30 Warsaw, sound rule (80+), last night window |
+| `profile/profile.md` | Candidate profile sent to the LLM — local only (gitignored), see `profile.example.md` |
+| `src/offers_agent/pipeline.py` | `poll_source` (discover → fetch new → dedup → store → pre-filter), `score_pending`, `deliver_pending`, `refresh_messages` |
 | `src/offers_agent/bot.py` | Status buttons, skip reasons, undo, `/zapisane` `/aplikowane` `/statystyki` |
 | `src/offers_agent/cli.py` | `offers-agent` entry point (`init-db`, `check-telegram`, `poll`, `bot`) |
 

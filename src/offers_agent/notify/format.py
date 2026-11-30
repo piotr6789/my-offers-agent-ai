@@ -68,19 +68,47 @@ def _extras_lines(extras: dict) -> list[str]:
     return lines
 
 
+def _score_line(extras: dict) -> str:
+    score, raw = extras.get("score"), extras.get("raw_score")
+    if score is None:
+        return "❔ Bez oceny"
+    line = f"⭐ <b>{score}/100</b>"
+    if raw is not None and raw != score:
+        line += f" (model: {raw}, kary: −{raw - score})"
+    return line
+
+
+def _hourly(extras: dict) -> str:
+    low, high = extras.get("hourly_min"), extras.get("hourly_max")
+    if low is None and high is None:
+        return ""
+    if low is None or high is None or round(low) == round(high):
+        return f"  ≈ {round(low if low is not None else high)} PLN/h B2B"
+    return f"  ≈ {round(low)}–{round(high)} PLN/h B2B"
+
+
 def format_offer(offer: Offer, extras: dict | None = None) -> str:
-    labels = []
-    if offer.is_foreign:
-        labels.append("🌍 Zagraniczna")
+    extras = extras or {}
+    labels = list(extras.get("labels") or [])
+    if offer.is_foreign and "🌍 Zagraniczna" not in labels:
+        labels.insert(0, "🌍 Zagraniczna")
+    location = f"📍 {escape(offer.location or '?')}"
     if offer.work_mode == WorkMode.REMOTE:
-        labels.append("🏠 Zdalnie")
+        location += "  🏠 Zdalnie"
     contracts = ", ".join(CONTRACT_LABELS.get(c, c) for c in offer.contract_types) or "?"
+    stack = matched_stack(offer)
     lines = [
+        _score_line(extras),
         f"<b>{escape(offer.title)}</b>",
         escape(offer.company),
-        f"📍 {escape(offer.location or '?')}" + (f"  {' '.join(labels)}" if labels else ""),
-        f"📄 {escape(contracts)}   💰 {escape(_salary(offer))}",
-        f"🧩 {escape(', '.join(matched_stack(offer)))}",
-        f"🔗 {_link(offer.url, SOURCE_LABELS.get(offer.source, offer.source))}",
+        location,
+        f"📄 {escape(contracts)}   💰 {escape(_salary(offer))}{_hourly(extras)}",
     ]
-    return "\n".join(lines + _extras_lines(extras or {}))
+    if stack:
+        lines.append(f"🧩 {escape(', '.join(stack))}")
+    if labels:
+        lines.append("🏷 " + " · ".join(escape(label) for label in labels))
+    if extras.get("summary"):
+        lines.append(f"💬 <i>{escape(extras['summary'])}</i>")
+    lines.append(f"🔗 {_link(offer.url, SOURCE_LABELS.get(offer.source, offer.source))}")
+    return "\n".join(lines + _extras_lines(extras))

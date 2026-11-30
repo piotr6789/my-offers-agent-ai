@@ -1,0 +1,210 @@
+from datetime import UTC, datetime
+
+import anthropic
+import httpx
+import pytest
+
+from offers_agent import db, quiet
+from offers_agent.models import Offer
+from offers_agent.pipeline import MAX_SCORE_ATTEMPTS, poll_source, score_pending
+from offers_agent.rates import hourly_pln
+from offers_agent.scoring import Assessment, apply_rules, offer_prompt
+from tests.test_pipeline import FakeSource
+
+RATES = {"EUR": 4.5, "USD": 4.0}
+
+
+def assessment(**overrides) -> Assessment:
+    data = dict(
+        b2b_possible="yes", workload="part_time", flexible_hours=False, work_mode="remote",
+        office_city=None, office_days_per_month=None, seniority="senior",
+        b2b_rate_min=None, b2b_rate_max=None, rate_currency=None, rate_unit="unknown",
+        english_level="b2", other_required_language=None, stack_fit="match",
+        pure_devops_or_infra=False, fit_score=90, summary_pl="Pasuje.",
+    )
+    data.update(overrides)
+    return Assessment(**data)
+
+
+def offer(**overrides) -> Offer:
+    data = dict(source="s", external_id="1", url="https://x/1", title="Dev", company="Acme")
+    data.update(overrides)
+    return Offer(**data)
+
+
+def verdict(**overrides):
+    offer_overrides = overrides.pop("offer", {})
+    return apply_rules(assessment(**overrides), offer(**offer_overrides), RATES)
+
+
+# --- rejections -------------------------------------------------------------
+
+@pytest.mark.parametrize(
+    "overrides, reason",
+    [
+        ({"b2b_possible": "no"}, "brak umowy B2B"),
+        ({"workload": "full_time"}, "pełny etat / brak informacji o wymiarze"),
+        ({"workload": "unspecified"}, "pełny etat / brak informacji o wymiarze"),
+        ({"b2b_rate_max": 70, "rate_currency": "PLN", "rate_unit": "hour"}, "stawka poniżej 80 PLN/h"),
+        ({"seniority": "junior"}, "junior bez podanej stawki"),
+        ({"work_mode": "onsite"}, "praca stacjonarna"),
+        ({"work_mode": "hybrid", "office_city": "Warszawa"}, "hybryda poza Poznaniem"),
+        (
+            {"work_mode": "hybrid", "office_city": "Poznań", "office_days_per_month": 4},
+            "hybryda częściej niż 2 dni w miesiącu",
+        ),
+        ({"other_required_language": "German"}, "wymagany język: German"),
+        ({"pure_devops_or_infra": True}, "czysty DevOps / infrastruktura"),
+        ({"stack_fit": "none"}, "technologie spoza profilu"),
+    ],
+)
+def test_rejections(overrides, reason):
+    assert verdict(**overrides).reject_reason == reason
+
+
+def test_unknowns_never_reject():
+    v = verdict(b2b_possible="unknown", work_mode="unknown", seniority="unknown")
+    assert v.reject_reason is None
+    assert "⚠️ Niepewne: B2B" in v.labels and "⚠️ Niepewne: tryb pracy" in v.labels
+
+
+def test_full_time_negotiable_and_open_stack_pass():
+    v = verdict(workload="full_time_negotiable", stack_fit="open")
+    assert v.reject_reason is None
+    assert "⏱ Pełny etat, możliwy niepełny" in v.labels
+
+
+def test_rate_range_reaching_minimum_passes_and_is_normalized():
+    v = verdict(b2b_rate_min=10000, b2b_rate_max=20000, rate_currency="PLN", rate_unit="month")
+    assert v.reject_reason is None
+    assert round(v.hourly_min) == 60 and round(v.hourly_max) == 119
+
+
+def test_foreign_currency_is_converted():
+    # 25 EUR/h * 4.5 = 112.5 PLN/h
+    v = verdict(b2b_rate_max=25, rate_currency="EUR", rate_unit="hour")
+    assert v.hourly_max == pytest.approx(112.5)
+    low = verdict(b2b_rate_max=15, rate_currency="EUR", rate_unit="hour")  # 67.5 PLN/h
+    assert low.reject_reason == "stawka poniżej 80 PLN/h"
+
+
+# --- penalties and labels -----------------------------------------------------
+
+def test_poznan_hybrid_with_rare_visits_gets_penalty():
+    v = verdict(work_mode="hybrid", office_city="Poznań", office_days_per_month=2, fit_score=90)
+    assert (v.reject_reason, v.raw_score, v.score) == (None, 90, 75)
+    assert "🏢 Hybryda Poznań" in v.labels
+
+
+def test_poznan_hybrid_with_unknown_frequency_is_uncertain():
+    v = verdict(work_mode="hybrid", office_city="Poznań", office_days_per_month=None)
+    assert v.reject_reason is None
+    assert "⚠️ Niepewne: częstotliwość biura" in v.labels
+
+
+def test_penalties_add_up_with_floor_zero():
+    v = verdict(
+        work_mode="hybrid", office_city="Poznań", office_days_per_month=1,
+        english_level="c1", fit_score=40, offer={"is_foreign": True},
+    )
+    assert v.score == 0  # 40 - 15 - 15 - 15
+    assert {"🌍 Zagraniczna", "🇬🇧 Angielski C1+"} <= set(v.labels)
+
+
+def test_no_assessment_is_delivered_unscored():
+    v = apply_rules(None, offer(is_foreign=True), RATES)
+    assert v.reject_reason is None and v.score is None
+    assert v.labels == ["🌍 Zagraniczna", "❔ Bez oceny"]
+
+
+def test_hourly_pln_units_and_unknown_currency():
+    assert hourly_pln(1600, "PLN", "day", {}) == 200
+    assert hourly_pln(100, "XYZ", "hour", {}) is None
+    assert hourly_pln(100, "PLN", "unknown", {}) is None
+
+
+def test_offer_prompt_contains_description_and_metadata():
+    text = offer_prompt(offer(description="We use C#", contract_types=["b2b"]))
+    assert "We use C#" in text and "b2b" in text
+
+
+# --- quiet hours ----------------------------------------------------------------
+
+def at_warsaw(hour, minute=0):
+    return datetime(2026, 12, 1, hour, minute, tzinfo=quiet.WARSAW).astimezone(UTC)
+
+
+@pytest.mark.parametrize(
+    "hour, minute, expected",
+    [(23, 0, True), (2, 0, True), (8, 29, True), (8, 30, False), (15, 0, False), (22, 59, False)],
+)
+def test_quiet_hours(hour, minute, expected):
+    assert quiet.is_quiet(at_warsaw(hour, minute)) is expected
+
+
+def test_sound_only_for_80_plus_outside_quiet_hours():
+    assert quiet.should_ring(80, at_warsaw(12))
+    assert not quiet.should_ring(79, at_warsaw(12))
+    assert not quiet.should_ring(95, at_warsaw(23, 30))
+    assert not quiet.should_ring(None, at_warsaw(12))
+
+
+def test_last_quiet_window():
+    start, end = quiet.last_quiet_window(at_warsaw(10))
+    assert start.astimezone(quiet.WARSAW).isoformat().startswith("2026-11-30T23:00")
+    assert end.astimezone(quiet.WARSAW).isoformat().startswith("2026-12-01T08:30")
+
+
+# --- pipeline integration -------------------------------------------------------
+
+@pytest.fixture
+def conn(tmp_path):
+    c = db.connect(tmp_path / "t.db")
+    poll_source(c, FakeSource([]))
+    poll_source(
+        c,
+        FakeSource(
+            ["a", "b"],
+            offers={
+                "a": offer(external_id="a", url="https://x/a", title="Python Developer"),
+                "b": offer(external_id="b", url="https://x/b", title="Angular Developer"),
+            },
+        ),
+    )
+    return c
+
+
+def test_score_pending_saves_verdicts(conn):
+    results = {"Python Developer": assessment(fit_score=88), "Angular Developer": assessment(workload="full_time")}
+
+    stats = score_pending(conn, lambda o: results[o.title], RATES)
+
+    assert (stats.scored, stats.rejected) == (1, 1)
+    pending = db.pending_notifications(conn)
+    assert [o.title for _, o in pending] == ["Python Developer"]
+    assert db.score_info(conn, pending[0][0])["score"] == 88
+    rejected = conn.execute("SELECT filter_reason FROM offers WHERE title = 'Angular Developer'").fetchone()
+    assert rejected[0] == "llm: pełny etat / brak informacji o wymiarze"
+
+
+def api_error():
+    request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    return anthropic.APIConnectionError(request=request)
+
+
+def test_api_errors_retry_then_deliver_unscored(conn):
+    def failing(_offer):
+        raise api_error()
+
+    for _ in range(MAX_SCORE_ATTEMPTS - 1):
+        stats = score_pending(conn, failing, RATES)
+        assert stats.deferred == 2 and db.pending_notifications(conn) == []
+
+    stats = score_pending(conn, failing, RATES)
+    assert stats.unscored == 2
+    assert len(db.pending_notifications(conn)) == 2
+
+
+def test_daily_call_cap_defers_offers(conn):
+    stats = score_pending(conn, lambda o: assessment(), RATES, max_calls_per_day=1)
+    assert (stats.scored, stats.deferred) == (1, 1)

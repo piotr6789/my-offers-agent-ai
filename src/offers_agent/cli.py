@@ -4,16 +4,19 @@ import argparse
 import logging
 import sys
 import time
+from html import escape
 
 import httpx
 
-from offers_agent import bot, db
+from offers_agent import bot, db, quiet
 from offers_agent.config import ConfigError, load_settings
 from offers_agent.http import PoliteClient
 from offers_agent.models import OfferStatus
 from offers_agent.notify.format import format_offer
 from offers_agent.notify.telegram import TelegramClient, TelegramError
-from offers_agent.pipeline import deliver_pending, poll_source, refresh_messages
+from offers_agent.pipeline import deliver_pending, poll_source, refresh_messages, score_pending
+from offers_agent.rates import exchange_rates
+from offers_agent.scoring import Scorer
 from offers_agent.sources import ALL_SOURCES
 
 log = logging.getLogger("offers_agent")
@@ -42,10 +45,43 @@ def cmd_check_telegram(args: argparse.Namespace) -> int:
     return 0
 
 
-def _run_cycle(conn, sources, telegram: TelegramClient | None) -> None:
+def make_scorer(settings):
+    """Claude scorer when an API key is configured, otherwise None (offers go unscored)."""
+    if not settings.anthropic_api_key:
+        log.warning("ANTHROPIC_API_KEY not set: offers are delivered without LLM scoring")
+        return None
+    if not settings.profile_path.exists():
+        raise ConfigError(f"Candidate profile not found: {settings.profile_path}")
+    return Scorer(settings.anthropic_api_key, settings.profile_path, settings.anthropic_model)
+
+
+DIGEST_KEY = "morning_digest_window_end"
+
+
+def _morning_digest(conn, telegram: TelegramClient) -> None:
+    """After quiet hours, ring once for the 80+ offers that arrived silently at night."""
+    if quiet.is_quiet():
+        return
+    start, end = quiet.last_quiet_window()
+    if db.kv_get(conn, DIGEST_KEY) == end.isoformat():
+        return
+    top = db.top_offers_notified_between(conn, start, end, quiet.SOUND_THRESHOLD)
+    if top:
+        lines = [f"🔔 <b>W nocy przyszło {len(top)} ofert 80+</b>"]
+        lines += [
+            f'• {r["score"]} — <a href="{escape(r["url"], quote=True)}">{escape(r["title"])}</a>'
+            f' ({escape(r["company"])})'
+            for r in top
+        ]
+        telegram.send_message("\n".join(lines), silent=False)
+    db.kv_set(conn, DIGEST_KEY, end.isoformat())
+
+
+def _run_cycle(conn, sources, telegram: TelegramClient | None, scorer, max_calls: int) -> None:
+    rates = exchange_rates(conn)
     for source in sources:
         try:
-            stats = poll_source(conn, source)
+            stats = poll_source(conn, source, rates)
         except httpx.HTTPError as exc:
             log.error("%s: discovery failed: %s", source.name, exc)
             db.record_poll(conn, source.name, error=str(exc))
@@ -53,11 +89,14 @@ def _run_cycle(conn, sources, telegram: TelegramClient | None) -> None:
         log.info("%s", stats)
     if telegram is None:
         return
-    # No scoring yet, so nothing reaches the 80+ threshold: every message is silent.
+    score_stats = score_pending(conn, scorer.assess if scorer else None, rates, max_calls)
+    log.info("%s", score_stats)
+
     def send(offer_id: int, offer) -> int:
+        extras = db.offer_extras(conn, offer_id)
         return telegram.send_message(
-            format_offer(offer, db.offer_extras(conn, offer_id)),
-            silent=True,
+            format_offer(offer, extras),
+            silent=not quiet.should_ring(extras.get("score")),
             buttons=bot.keyboard_for(offer_id, OfferStatus.SHOWN),
         )
 
@@ -72,6 +111,7 @@ def _run_cycle(conn, sources, telegram: TelegramClient | None) -> None:
     try:
         sent = deliver_pending(conn, send)
         refreshed = refresh_messages(conn, edit)
+        _morning_digest(conn, telegram)
     except TelegramError as exc:
         # Undelivered offers stay pending and are retried next cycle.
         log.error("Telegram delivery failed: %s", exc)
@@ -85,17 +125,22 @@ def cmd_poll(args: argparse.Namespace) -> int:
     if not args.no_notify:
         settings.require("telegram_bot_token", "telegram_chat_id")
         telegram = TelegramClient(settings.telegram_bot_token, settings.telegram_chat_id)
+    # --no-notify stores offers only: no Telegram and no (paid) LLM scoring.
+    scorer = make_scorer(settings) if telegram else None
     names = args.source or list(ALL_SOURCES)
     client = PoliteClient(delay=args.delay)
     sources = [ALL_SOURCES[name](client) for name in names]
     conn = db.connect(settings.db_path)
+    def cycle() -> None:
+        _run_cycle(conn, sources, telegram, scorer, settings.max_llm_calls_per_day)
+
     try:
         while True:
             if not args.loop:
-                _run_cycle(conn, sources, telegram)
+                cycle()
                 return 0
             try:
-                _run_cycle(conn, sources, telegram)
+                cycle()
             except Exception:
                 # A 24/7 loop must survive unexpected errors; next cycle starts fresh.
                 log.exception("cycle failed")

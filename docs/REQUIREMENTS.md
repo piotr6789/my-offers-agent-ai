@@ -29,9 +29,12 @@ owner did with it.
 - **Quiet hours 23:00–08:30**: everything silent; 80+ sound notifications deferred to
   08:30 (proposed, awaiting confirmation).
 - **Reposts** are flagged ("you already saw / skipped this") and still delivered.
-- **Foreign offers** are in scope (changed 2026-11-30). An offer is *foreign* when its
-  location or hiring entity is outside Poland — including remote offers published for
-  "European Union", "EMEA", "Europe" or "Worldwide". Foreign offers:
+- **Foreign offers** are in scope (changed 2026-11-30), **but only when found on Polish
+  sources** — Polish job boards and LinkedIn alerts with location Poland. The agent does
+  not search foreign job boards (RemoteOK, We Work Remotely, HN, Upwork, ...) nor
+  EU/worldwide LinkedIn alerts. An offer is *foreign* when its location or hiring entity
+  is outside Poland — including remote offers for "European Union", "EMEA", "Europe" or
+  "Worldwide". Foreign offers:
   - are delivered like any other offer (same discovery order, never hidden),
   - always carry a visible **🌍 Zagraniczna** label in the Telegram message,
   - get a **weaker score**: a configurable penalty subtracted from the LLM score

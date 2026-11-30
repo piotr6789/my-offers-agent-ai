@@ -77,17 +77,21 @@ Names are a plan, not yet code — update this table when the code lands.
 
 ## Candidate sources (to be verified in source discovery)
 
-Polish IT: Just Join IT, No Fluff Jobs, theprotocol.it, Bulldogjob, Pracuj.pl, Indeed.
-Remote/contract: RemoteOK, We Work Remotely, HN "Who is hiring".
-Freelance: Useme, Upwork.
-Other: company careers-page watchlist, LinkedIn job-alert emails (daily, via IMAP).
+Only **Polish sources** are in scope (foreign offers are accepted only when they appear
+there — see `REQUIREMENTS.md`).
+
+Polish IT: Just Join IT, No Fluff Jobs, theprotocol.it, Bulldogjob, Pracuj.pl, Indeed (pl).
+Freelance: Useme.
+Other: company careers-page watchlist, LinkedIn job-alert emails with location Poland
+(daily, via IMAP).
+
+Dropped: RemoteOK, We Work Remotely, HN "Who is hiring", Upwork — foreign job boards.
 
 ### LinkedIn alerts configured (2026-11-30, delivered to the dedicated Gmail)
 
 | Alert | Location | Filters |
 |---|---|---|
 | `("part-time" OR "part time" OR "niepełny etat" OR "B2B" OR "freelance" OR "kontrakt") AND (".NET" OR "C#" OR Python OR Angular OR React OR Vue OR TypeScript OR JavaScript)` | Poland | Remote |
-| Same query as above — produces **foreign** offers | European Union | Remote |
 | `(".NET" OR "C#" OR Python OR Angular OR React OR Vue OR TypeScript OR JavaScript OR Azure) AND (developer OR engineer OR programista)` | Poland | Remote |
 | Job preferences: 9 developer titles (Full Stack, .NET, Python, Frontend, Backend, Angular, React, Vue.js, TypeScript) | Poland | Remote |
 | "Top job picks for you" recommendations | — | — |

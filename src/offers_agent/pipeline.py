@@ -1,15 +1,18 @@
-"""One polling cycle: discover → fetch new offers → store → filter → deliver."""
+"""One polling cycle: discover → fetch new → dedup → store → pre-filter → score → deliver."""
 
 import logging
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
+import anthropic
 import httpx
 
 from offers_agent import db, dedup
 from offers_agent.filters import reject_reason
 from offers_agent.models import Offer
+from offers_agent.scoring import Assessment, apply_rules, verdict_json
 from offers_agent.sources import Source
 
 log = logging.getLogger(__name__)
@@ -37,7 +40,9 @@ def backfill_keys(conn: sqlite3.Connection) -> None:
         db.set_keys(conn, row["id"], dedup.company_key(row["company"]), dedup.title_key(row["title"]))
 
 
-def poll_source(conn: sqlite3.Connection, source: Source) -> PollStats:
+def poll_source(
+    conn: sqlite3.Connection, source: Source, rates: dict[str, float] | None = None
+) -> PollStats:
     stats = PollStats(source.name)
     backfill_keys(conn)
     urls = list(dict.fromkeys(source.discover()))  # sitemaps may repeat URLs
@@ -78,12 +83,77 @@ def poll_source(conn: sqlite3.Connection, source: Source) -> PollStats:
             repost_of=match.offer_id if match and match.kind == "repost" else None,
         )
         stats.stored += 1
-        reason = reject_reason(offer)
+        reason = reject_reason(offer, rates)
         if reason:
             db.set_filter_reason(conn, offer_id, reason)
             stats.filtered += 1
 
     db.record_poll(conn, source.name)
+    return stats
+
+
+MAX_SCORE_ATTEMPTS = 3
+DAILY_CALLS_KEY = "llm_calls_{date}"
+
+
+@dataclass
+class ScoreStats:
+    scored: int = 0
+    rejected: int = 0
+    unscored: int = 0
+    deferred: int = 0
+
+
+def score_pending(
+    conn: sqlite3.Connection,
+    assess: Callable[[Offer], Assessment | None] | None,
+    rates: dict[str, float],
+    max_calls_per_day: int = 500,
+) -> ScoreStats:
+    """Run the LLM on offers waiting for scoring and store the verdicts.
+
+    `assess=None` (no API key) delivers offers unscored. API failures leave the
+    offer pending; after MAX_SCORE_ATTEMPTS it is delivered unscored so the owner
+    never loses an offer because of the model.
+    """
+    stats = ScoreStats()
+    calls_key = DAILY_CALLS_KEY.format(date=datetime.now(UTC).date().isoformat())
+    calls = int(db.kv_get(conn, calls_key) or 0)
+    for offer_id, attempts, offer in db.pending_scoring(conn):
+        assessment = None
+        if assess is not None:
+            if calls >= max_calls_per_day:
+                stats.deferred += 1
+                continue
+            try:
+                calls += 1
+                db.kv_set(conn, calls_key, str(calls))
+                assessment = assess(offer)
+            except anthropic.APIError as exc:
+                log.warning("scoring failed for offer %d: %s", offer_id, exc)
+                db.bump_score_attempts(conn, offer_id)
+                if attempts + 1 < MAX_SCORE_ATTEMPTS:
+                    stats.deferred += 1
+                    continue
+        verdict = apply_rules(assessment, offer, rates)
+        db.save_score(
+            conn,
+            offer_id,
+            assessment=verdict_json(assessment),
+            reject_reason=f"llm: {verdict.reject_reason}" if verdict.reject_reason else None,
+            raw_score=verdict.raw_score,
+            score=verdict.score,
+            hourly_min=verdict.hourly_min,
+            hourly_max=verdict.hourly_max,
+            labels=verdict.labels,
+            summary=verdict.summary,
+        )
+        if assessment is None:
+            stats.unscored += 1
+        elif verdict.reject_reason:
+            stats.rejected += 1
+        else:
+            stats.scored += 1
     return stats
 
 

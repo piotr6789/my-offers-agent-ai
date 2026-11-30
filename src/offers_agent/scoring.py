@@ -1,0 +1,236 @@
+"""LLM assessment of an offer + deterministic rules that turn it into a verdict.
+
+The model only *reads* the offer (contract, hours, work mode, rate, languages,
+stack fit) and gives a raw fit score. Every reject/penalty decision is made here
+in code from the owner's criteria, so the rules are predictable and testable.
+Fields the model is unsure about are "unknown" and never cause a rejection.
+"""
+
+import json
+import logging
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Literal
+
+import anthropic
+from pydantic import BaseModel, Field
+
+from offers_agent.models import Offer
+from offers_agent.rates import MIN_HOURLY_PLN, hourly_pln
+
+log = logging.getLogger(__name__)
+
+DEFAULT_MODEL = "claude-haiku-5-5"
+FOREIGN_PENALTY = 15
+HYBRID_PENALTY = 15
+ENGLISH_C1_PENALTY = 15
+MAX_OFFICE_DAYS_PER_MONTH = 2
+MAX_DESCRIPTION_CHARS = 20_000
+
+
+class Assessment(BaseModel):
+    """What the model reads from one offer. 'unknown' = not stated or unclear."""
+
+    b2b_possible: Literal["yes", "no", "unknown"] = Field(
+        description="Can the job be done on a B2B contract (incl. freelance invoiced as B2B)?"
+    )
+    workload: Literal["part_time", "full_time_negotiable", "full_time", "unspecified"] = Field(
+        description=(
+            "part_time: below full time (e.g. 1/2, 3/4 FTE, 20-30 h/week, few days a week). "
+            "full_time_negotiable: full time but the offer explicitly allows fewer hours. "
+            "full_time: full time / 40 h / 160 h per month. "
+            "unspecified: hours not mentioned at all."
+        )
+    )
+    flexible_hours: bool = Field(description="Offer explicitly mentions flexible working hours.")
+    work_mode: Literal["remote", "hybrid", "onsite", "unknown"]
+    office_city: str | None = Field(description="City of the office for hybrid/onsite work.")
+    office_days_per_month: float | None = Field(
+        description="Required office presence converted to days per month (1 day/week = 4)."
+    )
+    seniority: Literal["intern", "junior", "mid", "senior", "lead", "unknown"]
+    b2b_rate_min: float | None = Field(description="Lowest B2B rate stated (net).")
+    b2b_rate_max: float | None = Field(description="Highest B2B rate stated (net).")
+    rate_currency: str | None = Field(description="ISO currency code of the B2B rate.")
+    rate_unit: Literal["hour", "day", "month", "year", "unknown"]
+    english_level: Literal["none", "basic", "b1", "b2", "c1", "c2", "unknown"] = Field(
+        description="Required English level ('fluent'/'proficient' = c1)."
+    )
+    other_required_language: str | None = Field(
+        description="A REQUIRED language other than Polish and English (e.g. German), else null."
+    )
+    stack_fit: Literal["match", "open", "partial", "none"] = Field(
+        description=(
+            "match: requires technologies the candidate knows. open: technology-agnostic or "
+            "'X or other backend/frontend technology' or AI/LLM developer in any language. "
+            "partial: candidate's stack is a minor/optional part (e.g. DB role with optional "
+            ".NET/Python). none: requires only technologies the candidate does not use."
+        )
+    )
+    pure_devops_or_infra: bool = Field(
+        description="Role is DevOps/SRE/cloud-infrastructure without application development."
+    )
+    fit_score: int = Field(ge=0, le=100, description="How well the offer fits the candidate.")
+    summary_pl: str = Field(
+        description="1-2 short sentences in Polish: why it fits and main doubts."
+    )
+
+
+INSTRUCTIONS = """\
+You assess job offers for one candidate who looks for a part-time B2B programming
+contract. Read the offer and fill every field of the schema from the offer text only.
+Use "unknown"/null when the offer does not say it - never guess.
+
+Scoring (fit_score, 0-100) - how attractive the offer is for this candidate:
+- Technology: any technology from the profile counts; there is no must-have.
+  Offers like "Java, Kotlin or other backend technology" fit (the candidate is a backend
+  developer in .NET/Python). Database-centric roles with an option of .NET or Python fit.
+  AI/LLM developer roles open to any language fit very well (the candidate has a master's
+  degree in AI and Python/ML experience).
+- Strong plus: part-time workload, flexible working hours, fully remote.
+- Minus: hybrid work, high English requirements, roles far from the candidate's stack.
+- Do NOT lower the score for required years of experience.
+- Do not apply penalties for rates, foreign location or contract type - code does that.
+
+Candidate profile:
+"""
+
+
+def build_system_prompt(profile_path: Path) -> str:
+    return INSTRUCTIONS + profile_path.read_text(encoding="utf-8")
+
+
+def offer_prompt(offer: Offer) -> str:
+    salary = (
+        f"{offer.rate_min}-{offer.rate_max} {offer.rate_currency}/{offer.rate_unit}"
+        if offer.rate_min is not None or offer.rate_max is not None
+        else "not stated in structured data"
+    )
+    return (
+        f"Title: {offer.title}\nCompany: {offer.company}\nLocation: {offer.location or '?'}\n"
+        f"Contract types (board metadata): {', '.join(offer.contract_types) or '?'}\n"
+        f"Salary (board metadata, may be UoP): {salary}\n\n"
+        f"Description:\n{offer.description[:MAX_DESCRIPTION_CHARS]}"
+    )
+
+
+class Scorer:
+    """Claude-backed assessment. Raises anthropic errors to the caller."""
+
+    def __init__(self, api_key: str, profile_path: Path, model: str = DEFAULT_MODEL) -> None:
+        self.model = model
+        self._client = anthropic.Anthropic(api_key=api_key)
+        # Stable prefix (instructions + profile) is cached across offers.
+        self._system = [
+            {
+                "type": "text",
+                "text": build_system_prompt(profile_path),
+                "cache_control": {"type": "ephemeral"},
+            }
+        ]
+
+    def assess(self, offer: Offer) -> Assessment | None:
+        response = self._client.messages.parse(
+            model=self.model,
+            max_tokens=2048,
+            system=self._system,
+            output_config={"effort": "low"},
+            messages=[{"role": "user", "content": offer_prompt(offer)}],
+            output_format=Assessment,
+        )
+        if response.stop_reason == "refusal":
+            log.warning("model refused offer %r", offer.title)
+            return None
+        return response.parsed_output
+
+
+@dataclass
+class Verdict:
+    reject_reason: str | None = None
+    raw_score: int | None = None
+    score: int | None = None
+    hourly_min: float | None = None
+    hourly_max: float | None = None
+    labels: list[str] = field(default_factory=list)
+    summary: str = ""
+
+
+def _rate_range(a: Assessment, offer: Offer, rates: dict[str, float]):
+    if a.b2b_rate_min is not None or a.b2b_rate_max is not None:
+        low, high, cur, unit = a.b2b_rate_min, a.b2b_rate_max, a.rate_currency, a.rate_unit
+    elif offer.contract_types == ["b2b"]:
+        # Board metadata is reliable only when B2B is the sole contract type.
+        low, high, cur, unit = offer.rate_min, offer.rate_max, offer.rate_currency, offer.rate_unit
+    else:
+        return None, None
+    return hourly_pln(low, cur, unit, rates), hourly_pln(high, cur, unit, rates)
+
+
+def apply_rules(a: Assessment | None, offer: Offer, rates: dict[str, float]) -> Verdict:
+    """Owner's criteria (docs/REQUIREMENTS.md) applied to an assessment."""
+    v = Verdict()
+    if offer.is_foreign:
+        v.labels.append("🌍 Zagraniczna")
+    if a is None:
+        v.labels.append("❔ Bez oceny")
+        return v
+
+    v.summary = a.summary_pl
+    v.hourly_min, v.hourly_max = _rate_range(a, offer, rates)
+    best_rate = v.hourly_max if v.hourly_max is not None else v.hourly_min
+
+    rejects = [
+        (a.b2b_possible == "no", "brak umowy B2B"),
+        (a.workload in ("full_time", "unspecified"), "pełny etat / brak informacji o wymiarze"),
+        (best_rate is not None and best_rate < MIN_HOURLY_PLN, "stawka poniżej 80 PLN/h"),
+        (best_rate is None and a.seniority in ("intern", "junior"), "junior bez podanej stawki"),
+        (a.work_mode == "onsite", "praca stacjonarna"),
+        (
+            a.work_mode == "hybrid" and a.office_city is not None
+            and "pozna" not in a.office_city.lower(),
+            "hybryda poza Poznaniem",
+        ),
+        (
+            a.work_mode == "hybrid" and a.office_days_per_month is not None
+            and a.office_days_per_month > MAX_OFFICE_DAYS_PER_MONTH,
+            "hybryda częściej niż 2 dni w miesiącu",
+        ),
+        (a.other_required_language is not None, f"wymagany język: {a.other_required_language}"),
+        (a.pure_devops_or_infra, "czysty DevOps / infrastruktura"),
+        (a.stack_fit == "none", "technologie spoza profilu"),
+    ]
+    for hit, reason in rejects:
+        if hit:
+            v.reject_reason = reason
+            return v
+
+    penalty = 0
+    if offer.is_foreign:
+        penalty += FOREIGN_PENALTY
+    if a.work_mode == "hybrid":
+        penalty += HYBRID_PENALTY
+        v.labels.append("🏢 Hybryda Poznań")
+        if a.office_days_per_month is None or a.office_city is None:
+            v.labels.append("⚠️ Niepewne: częstotliwość biura")
+    if a.english_level in ("c1", "c2"):
+        penalty += ENGLISH_C1_PENALTY
+        v.labels.append("🇬🇧 Angielski C1+")
+
+    if a.workload == "part_time":
+        v.labels.append("⏱ Niepełny etat")
+    elif a.workload == "full_time_negotiable":
+        v.labels.append("⏱ Pełny etat, możliwy niepełny")
+    if a.flexible_hours:
+        v.labels.append("🕐 Elastyczne godziny")
+    if a.work_mode == "unknown":
+        v.labels.append("⚠️ Niepewne: tryb pracy")
+    if a.b2b_possible == "unknown":
+        v.labels.append("⚠️ Niepewne: B2B")
+
+    v.raw_score = a.fit_score
+    v.score = max(0, a.fit_score - penalty)
+    return v
+
+
+def verdict_json(a: Assessment | None) -> str | None:
+    return json.dumps(a.model_dump(), ensure_ascii=False) if a else None

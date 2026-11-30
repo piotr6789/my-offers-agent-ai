@@ -32,7 +32,16 @@ CREATE TABLE IF NOT EXISTS offers (
     title_key      TEXT NOT NULL DEFAULT '',
     possible_duplicate_of INTEGER REFERENCES offers(id),
     repost_of      INTEGER REFERENCES offers(id),
-    needs_refresh  INTEGER NOT NULL DEFAULT 0
+    needs_refresh  INTEGER NOT NULL DEFAULT 0,
+    scored_at      TEXT,
+    score_attempts INTEGER NOT NULL DEFAULT 0,
+    assessment     TEXT,
+    raw_score      INTEGER,
+    score          INTEGER,
+    hourly_min     REAL,
+    hourly_max     REAL,
+    labels         TEXT NOT NULL DEFAULT '[]',
+    summary        TEXT NOT NULL DEFAULT ''
 );
 
 -- Every offer URL a source has listed, including the silent first-run baseline.
@@ -89,6 +98,15 @@ MIGRATIONS = [
     ("offers", "possible_duplicate_of", "INTEGER REFERENCES offers(id)"),
     ("offers", "repost_of", "INTEGER REFERENCES offers(id)"),
     ("offers", "needs_refresh", "INTEGER NOT NULL DEFAULT 0"),
+    ("offers", "scored_at", "TEXT"),
+    ("offers", "score_attempts", "INTEGER NOT NULL DEFAULT 0"),
+    ("offers", "assessment", "TEXT"),
+    ("offers", "raw_score", "INTEGER"),
+    ("offers", "score", "INTEGER"),
+    ("offers", "hourly_min", "REAL"),
+    ("offers", "hourly_max", "REAL"),
+    ("offers", "labels", "TEXT NOT NULL DEFAULT '[]'"),
+    ("offers", "summary", "TEXT NOT NULL DEFAULT ''"),
 ]
 
 
@@ -227,17 +245,77 @@ def set_filter_reason(conn: sqlite3.Connection, offer_id: int, reason: str) -> N
 
 
 def pending_notifications(conn: sqlite3.Connection) -> list[tuple[int, Offer]]:
-    """Offers that passed filters but were not delivered yet, in discovery order."""
+    """Scored offers that passed filters but were not delivered yet, in discovery order."""
     rows = conn.execute(
         """
         SELECT o.*, s.source, s.external_id
         FROM offers o
         JOIN sightings s ON s.id = (SELECT MIN(id) FROM sightings WHERE offer_id = o.id)
-        WHERE o.filter_reason IS NULL AND o.notified_at IS NULL
+        WHERE o.filter_reason IS NULL AND o.notified_at IS NULL AND o.scored_at IS NOT NULL
         ORDER BY o.id
         """
     ).fetchall()
     return [(row["id"], _row_to_offer(row)) for row in rows]
+
+
+def pending_scoring(conn: sqlite3.Connection) -> list[tuple[int, int, Offer]]:
+    """Unfiltered offers waiting for the LLM: (id, attempts so far, offer)."""
+    rows = conn.execute(
+        """
+        SELECT o.*, s.source, s.external_id
+        FROM offers o
+        JOIN sightings s ON s.id = (SELECT MIN(id) FROM sightings WHERE offer_id = o.id)
+        WHERE o.filter_reason IS NULL AND o.scored_at IS NULL AND o.notified_at IS NULL
+        ORDER BY o.id
+        """
+    ).fetchall()
+    return [(row["id"], row["score_attempts"], _row_to_offer(row)) for row in rows]
+
+
+def save_score(
+    conn: sqlite3.Connection,
+    offer_id: int,
+    *,
+    assessment: str | None,
+    reject_reason: str | None,
+    raw_score: int | None,
+    score: int | None,
+    hourly_min: float | None,
+    hourly_max: float | None,
+    labels: list[str],
+    summary: str,
+) -> None:
+    with conn:
+        conn.execute(
+            """
+            UPDATE offers SET scored_at = ?, assessment = ?, filter_reason = ?, raw_score = ?,
+                score = ?, hourly_min = ?, hourly_max = ?, labels = ?, summary = ?
+            WHERE id = ?
+            """,
+            (
+                _now(), assessment, reject_reason, raw_score, score, hourly_min, hourly_max,
+                json.dumps(labels, ensure_ascii=False), summary, offer_id,
+            ),
+        )
+
+
+def bump_score_attempts(conn: sqlite3.Connection, offer_id: int) -> None:
+    with conn:
+        conn.execute(
+            "UPDATE offers SET score_attempts = score_attempts + 1 WHERE id = ?", (offer_id,)
+        )
+
+
+def score_info(conn: sqlite3.Connection, offer_id: int) -> dict:
+    row = get_offer_row(conn, offer_id)
+    return {
+        "score": row["score"],
+        "raw_score": row["raw_score"],
+        "hourly_min": row["hourly_min"],
+        "hourly_max": row["hourly_max"],
+        "labels": json.loads(row["labels"] or "[]"),
+        "summary": row["summary"] or "",
+    }
 
 
 def mark_notified(conn: sqlite3.Connection, offer_id: int, message_id: int) -> None:
@@ -273,6 +351,19 @@ def offers_with_status(
     return conn.execute(
         "SELECT id, title, company, url FROM offers WHERE status = ? ORDER BY id DESC LIMIT ?",
         (status, limit),
+    ).fetchall()
+
+
+def top_offers_notified_between(
+    conn: sqlite3.Connection, start: datetime, end: datetime, min_score: int
+) -> list[sqlite3.Row]:
+    return conn.execute(
+        """
+        SELECT id, title, company, url, score FROM offers
+        WHERE notified_at >= ? AND notified_at < ? AND score >= ?
+        ORDER BY id
+        """,
+        (start.isoformat(timespec="seconds"), end.isoformat(timespec="seconds"), min_score),
     ).fetchall()
 
 
@@ -386,6 +477,7 @@ def offer_extras(conn: sqlite3.Connection, offer_id: int) -> dict:
         ref = get_offer_row(conn, offer["repost_of"])
         last = status_history(conn, ref["id"])[-1]
         extras["repost"] = (ref["first_seen_at"], ref["status"], last["reason"])
+    extras.update(score_info(conn, offer_id))
     return extras
 
 

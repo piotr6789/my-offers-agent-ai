@@ -12,8 +12,7 @@ owner did with it.
 2. Discovers and evaluates which job sources are worth monitoring; new sources are added
    only after the owner approves them.
 3. Catches every new offer (polling every 10–15 min per source) and delivers it immediately.
-4. Target: programmer, part-time (niepełny etat), B2B. Detailed critical criteria —
-   **pending from the owner** (see `ROADMAP.md`).
+4. Target: programmer, part-time (niepełny etat), B2B — detailed criteria below.
 5. Same position published on several sites is shown once, with "also seen on: ...".
 6. Tracks which offers the owner applied to and which were skipped.
 7. Never applies. The owner applies manually and reports the outcome via Telegram buttons.
@@ -26,8 +25,8 @@ owner did with it.
   If unsure → deliver with an "uncertain" tag.
 - **No sorting by score.** Offers arrive in discovery order. Score is information only.
 - **Score ≥ 80** → message with sound notification; others → silent message.
-- **Quiet hours 23:00–08:30**: everything silent; 80+ sound notifications deferred to
-  08:30 (proposed, awaiting confirmation).
+- **Quiet hours 23:00–08:30** (Warsaw time): everything silent; after 08:30 one message
+  with sound lists the 80+ offers that arrived during the night (confirmed).
 - **Reposts** are flagged ("you already saw / skipped this") and still delivered.
 - **Foreign offers** are in scope (changed 2026-11-30), **but only when found on Polish
   sources** — Polish job boards and LinkedIn alerts with location Poland. The agent does
@@ -39,20 +38,37 @@ owner did with it.
   - always carry a visible **🌍 Zagraniczna** label in the Telegram message,
   - get a **weaker score**: −15 points from the LLM score (configurable, floor 0), so
     they reach the 80+ sound threshold less often.
-- **Work mode**: remote (Poland) or hybrid **in Poznań only**.
-  - Hybrid in Poznań: delivered with **−15 points** score penalty (configurable).
-  - Hybrid outside Poznań: rejected when the classification is confident, otherwise
-    delivered tagged "uncertain".
+- **Work mode**: remote, or hybrid **in Poznań with at most 1–2 office days per month**.
+  - Such hybrid: delivered with **−15 points** score penalty.
+  - Hybrid with more office days (1 day/week or more) or outside Poznań: rejected.
+  - On-site: rejected.
   - Penalties add up (e.g. foreign + hybrid = −30), floor 0.
-  Unclear location → treat as domestic, tag as uncertain.
+  Unclear location or office frequency → delivered, tagged "uncertain".
 - Status changes are always confirmed by the owner.
+
+## Owner's criteria (given 2026-11-30, applied in stage 5)
+
+The candidate profile (CV summary without personal data) lives in the gitignored
+`profile/profile.md`; `profile/profile.example.md` shows the format.
+
+| Criterion | Rule |
+|---|---|
+| Technologies | No must-have. Any technology from the CV fits. "X or other backend/frontend technology" fits. DB-centric roles with a .NET/Python option fit. AI/LLM developer roles open to any language fit (master's in AI). |
+| Avoid | Pure DevOps / SRE / cloud-infrastructure roles → rejected. Azure is fine together with the owner's languages. Roles requiring only technologies outside the CV → rejected. |
+| Contract | B2B only (freelance fine when invoiced B2B). UoP-only → rejected. |
+| Workload | Max 3/4 FTE, no minimum. Explicit full time → rejected. **B2B without stated hours → rejected** (assumed full time). Full time with an explicit option of fewer hours → accepted. |
+| Rate | If stated: ≥ 80 PLN/h net B2B, any currency (NBP rate). Range counts by its upper bound. Month = 168 h, day = 8 h. If not stated: mid level or higher (junior/intern rejected). Years of experience ignored. |
+| Languages | Owner: Polish, English B2. English C1/C2 required → −15. Any other required language → rejected. |
+| Time zones, industries, company blacklist, non-compete | None. |
+| Scoring preferences | Bonus for part-time and flexible hours (LLM fit score). All technologies and domains weighted equally. |
+| Sound | Final score ≥ 80, outside quiet hours. |
 
 ## Offer status lifecycle
 
 `new → shown → saved | skipped | applied → reply | interview | rejected`
 
-On "skip" the bot asks (one tap) for a reason: rate too low, full-time, wrong tech,
-company, other. Reasons feed scoring calibration.
+On "skip" the bot asks (one tap) for a reason: rate too low, full-time / not B2B,
+technology, company, work mode / location, level, other. Reasons feed scoring calibration.
 
 ## Features
 
@@ -77,6 +93,7 @@ company, other. Reasons feed scoring calibration.
 | 17 | Market analytics (tech & rates in part-time B2B) | ✅ later | |
 | 18 | Foreign offers with 🌍 label and score penalty | ✅ | See behavioural rules |
 | 19 | Hybrid (Poznań) score penalty −15 | ✅ | See behavioural rules |
+| 20 | English C1/C2 requirement penalty −15 | ✅ | Other required languages → rejected |
 
 ## Volume risk
 

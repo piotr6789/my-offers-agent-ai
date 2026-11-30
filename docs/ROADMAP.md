@@ -9,7 +9,7 @@ Estimated total: 40–60 hours, working MVP after stage 2.
 | 2 | MVP: direct sources (justjoin.it, nofluffjobs.com, solid.jobs) → DB → Telegram | ✅ done |
 | 3 | Status buttons (Applied / Skip + reason / Save), application memory | ✅ done |
 | 4 | Deduplication (URL, key, fuzzy), sightings, reposts | ✅ done |
-| 5 | LLM scoring and part-time/B2B classification | ⬜ |
+| 5 | LLM scoring and part-time/B2B classification | ✅ code done — ⏳ live API check after the owner buys credits |
 | 6 | Email-alert sources (LinkedIn, theprotocol, pracuj, bulldogjob, useme, indeed) via Gmail/IMAP, watchlist | ⬜ |
 | 7 | 24/7 on VPS, health monitoring, failure alerts | ⬜ |
 | 8 | Weekly source ranking, feedback loop, later dashboard & analytics | ⬜ |
@@ -24,35 +24,17 @@ rate/contract data, ToS-compatible access, effort); owner picks MVP source.
 - ✅ LinkedIn alerts configured (see `ARCHITECTURE.md`).
 - ✅ Python 3.12, WSL2 and Docker Desktop installed; repo moved out of OneDrive to
   `C:\projekty\my-offers-agent-ai`.
-- ⬜ Anthropic Console account + API key.
+- ✅ Candidate profile (`profile/profile.md`, local only) and criteria (stage 5).
+- ⬜ Anthropic Console account + API key: owner buys credits at the end of stage 5;
+  then run one live scoring check on real offers.
 - ⬜ Before production (stage 7): revoke the Telegram token (it was pasted in chat).
 
 ## Open questions for the owner
 
-Setup
-- SQLite OK? Bot language Polish?
-- Installed: VS Code?
 - Is this Windows PC also used for work for the current employer?
+- Past applications to import into the database?
+- Daily volume comfort ceiling — check after the first days of real scoring.
 
-Profile
-- CV text; technologies must-have / nice-to-have / avoid; target seniority and years.
-
-Critical criteria
-- Accepted contract types (B2B, mandate, project contract, freelance).
-- Hours per week min/max.
-- Work mode: remote (Poland) and hybrid in Poznań (−15) confirmed; hybrid elsewhere is
-  filtered out. Still open: on-site work (Poznań or elsewhere) — reject or pass tagged?
-  Foreign offers allowed with label and −15 (only from Polish sources).
-- Minimum rate (amount, currency, hourly/monthly, net B2B).
-- Accepted time zones / working hours.
-- Excluded industries and company types.
-
-Preferences & conflicts
-- Soft preferences for scoring.
-- Company blacklist (incl. clients/competitors of current contractors).
-- Non-compete / exclusivity clauses in current contracts.
-
-History & settings
-- Past applications to import.
-- Confirm threshold 80 and quiet hours 23:00–08:30.
-- Daily volume comfort ceiling (30 / 60 / 100).
+Answered on 2026-11-30 (see `REQUIREMENTS.md` → Owner's criteria): SQLite, Polish bot,
+contract types, hours, work mode, rate, languages, time zones, industries, blacklist,
+non-compete, preferences, threshold 80, quiet hours.

@@ -1,0 +1,61 @@
+# CLAUDE.md
+
+Guidance for Claude Code when working in this repository.
+
+## Project in one paragraph
+
+A 24/7 job-offer agent for a single user (the owner). It polls job boards and email
+alerts, normalizes offers into one model, deduplicates them, drops only offers that
+clearly violate critical criteria, scores the rest with an LLM (informational only) and
+pushes them to Telegram in the order they were found. The owner decides and applies
+manually; the agent only records the status the owner reports via Telegram buttons.
+
+Status: **pre-MVP** — repository and docs only, no code yet. See `docs/ROADMAP.md`.
+
+## Where to look
+
+| File | What it holds |
+|---|---|
+| `docs/REQUIREMENTS.md` | What the agent must do, accepted/rejected features, behavioural rules |
+| `docs/ARCHITECTURE.md` | Pipeline, modules, data model, stack |
+| `docs/DECISIONS.md` | Decision log with reasons — check before re-proposing an alternative |
+| `docs/ROADMAP.md` | Stages, current status, open questions waiting for the owner |
+| `docs/SETUP.md` | Accounts and local environment the owner prepares (Telegram, Gmail, LinkedIn, Anthropic) |
+
+Keep these docs current: when a decision is made, a stage finishes or a question is
+answered, update the relevant doc in the same PR as the change.
+
+## Non-negotiable rules
+
+- **Never hide or reorder offers by score.** Delivery order = discovery order. Score 80+
+  only adds a sound notification. Filters favour recall: uncertain offers pass, tagged.
+- **The agent never applies, never sends anything on the owner's behalf**, and never
+  changes an application status without the owner confirming it.
+- **Privacy:** the owner's current employer must not learn about the job search. No
+  LinkedIn account automation or scraping, no "Open to work", nothing using the
+  employer's email or infrastructure. Git identity in this repo is the GitHub noreply
+  address — never the work email from global git config.
+- **Secrets** live only in a local `.env` (gitignored). Never commit them, never ask the
+  owner to paste keys or tokens into chat. Keep `.env.example` with empty values.
+
+## Git workflow
+
+- `main` is protected by convention: all work goes through a feature branch + PR,
+  which Claude creates, merges (squash is not used — merge commit) and pushes.
+- Branch names: `feat/...`, `fix/...`, `docs/...`, `chore/...`, `refactor/...`.
+- Commits: English, imperative title (≤ 72 chars) + body explaining exactly what the
+  change brings and why. **No `Co-Authored-By` trailer.**
+- PR descriptions: English, summary of changes + how it was verified.
+- Pass multi-line commit messages via a file (`git commit -F <file>`) — PowerShell 5.1
+  breaks here-strings piped to native commands.
+
+## Environment
+
+- Development: Windows 11, PowerShell 5.1, Python, Docker Desktop (WSL2).
+- Production (later): small Linux VPS running the same Docker Compose setup.
+- Repo lives in a OneDrive-synced folder; keep large/local data in gitignored `data/`.
+
+## Communication
+
+- Talk to the owner in **Polish**; code, comments, commits, PRs and docs in **English**.
+- The owner is new to building AI agents: explain new concepts briefly when introducing them.

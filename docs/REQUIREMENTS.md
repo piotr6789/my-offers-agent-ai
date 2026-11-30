@@ -1,0 +1,66 @@
+# Requirements
+
+## Goal
+
+Help the owner find a new **part-time, B2B programming** contract while employed.
+Run 24/7, catch every new matching offer quickly, show it on Telegram, remember what the
+owner did with it.
+
+## Core requirements
+
+1. Runs 24/7 (local during development, VPS in production).
+2. Discovers and evaluates which job sources are worth monitoring; new sources are added
+   only after the owner approves them.
+3. Catches every new offer (polling every 10–15 min per source) and delivers it immediately.
+4. Target: programmer, part-time (niepełny etat), B2B. Detailed critical criteria —
+   **pending from the owner** (see `ROADMAP.md`).
+5. Same position published on several sites is shown once, with "also seen on: ...".
+6. Tracks which offers the owner applied to and which were skipped.
+7. Never applies. The owner applies manually and reports the outcome via Telegram buttons.
+8. LinkedIn only via private job-alert emails (no account access). No Facebook.
+
+## Behavioural rules
+
+- **Recall over precision.** Hard filters reject only offers that break a critical
+  criterion with high confidence (e.g. explicitly "full-time employment contract only").
+  If unsure → deliver with an "uncertain" tag.
+- **No sorting by score.** Offers arrive in discovery order. Score is information only.
+- **Score ≥ 80** → message with sound notification; others → silent message.
+- **Quiet hours 23:00–08:30**: everything silent; 80+ sound notifications deferred to
+  08:30 (proposed, awaiting confirmation).
+- **Reposts** are flagged ("you already saw / skipped this") and still delivered.
+- Status changes are always confirmed by the owner.
+
+## Offer status lifecycle
+
+`new → shown → saved | skipped | applied → reply | interview | rejected`
+
+On "skip" the bot asks (one tap) for a reason: rate too low, full-time, wrong tech,
+company, other. Reasons feed scoring calibration.
+
+## Features
+
+| # | Feature | Decision | Notes |
+|---|---|---|---|
+| 1 | LLM score 0–100 + short reasoning | ✅ | Informational only, no sorting |
+| 2 | Sound notification for 80+ | ✅ | All offers still delivered in order |
+| 3 | Rate normalization (PLN/h, monthly net B2B), flag "no range" | ✅ | Informational |
+| 4 | Red-flag detection | ✅ | Critical criteria come from the owner |
+| 5 | Expired offer detection | ✅ | |
+| 6 | Repost detection | ✅ | Flag only, never drop |
+| 7 | Cover letter / CV tailoring drafts | ❌ | |
+| 8 | Gmail reply tracking | ⏸ deferred | Rated 4/10; revisit after a month of use |
+| 9 | Follow-up reminders | ❌ | |
+| 10 | Learning from decisions | ✅ | Tunes scoring; owner also gives periodic feedback |
+| 11 | Source ranking report | ✅ | **Weekly** |
+| 12 | Company enrichment (size, reviews, funding) | ✅ | Curiosity only, non-critical |
+| 13 | Company careers-page watchlist | ✅ | |
+| 14 | Health monitoring (source stopped returning offers) | ✅ | Telegram alert |
+| 15 | Quiet hours 23:00–08:30 | ✅ | |
+| 16 | Web dashboard (kanban, stats, filters) | ✅ later | Telegram is enough for MVP |
+| 17 | Market analytics (tech & rates in part-time B2B) | ✅ later | |
+
+## Volume risk
+
+Loose filter + every offer delivered may mean 30–100 messages/day. Calibrate after the
+first week; the owner's comfort ceiling is **pending**.

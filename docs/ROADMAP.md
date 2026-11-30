@@ -1,0 +1,48 @@
+# Roadmap
+
+Estimated total: 40–60 hours, working MVP after stage 2.
+
+| Stage | Scope | Status |
+|---|---|---|
+| 0 | Repository, docs, project context | ✅ done |
+| 1 | Foundation: data model, SQLite, project layout, Docker, `.env` | ⬜ |
+| 2 | MVP: one source → DB → Telegram message | ⬜ |
+| 3 | Status buttons (Applied / Skip + reason / Save), application memory | ⬜ |
+| 4 | Deduplication (URL, key, fuzzy), sightings, reposts | ⬜ |
+| 5 | LLM scoring and part-time/B2B classification | ⬜ |
+| 6 | More sources + LinkedIn via Gmail/IMAP, watchlist | ⬜ |
+| 7 | 24/7 on VPS, health monitoring, failure alerts | ⬜ |
+| 8 | Weekly source ranking, feedback loop, later dashboard & analytics | ⬜ |
+
+Parallel task: **source discovery** — research and rate candidate sources (offer volume,
+rate/contract data, ToS-compatible access, effort); owner picks MVP source.
+
+## Open questions for the owner
+
+Setup
+- Which setup steps are done (Telegram bot, Gmail, LinkedIn alerts, Anthropic Console)?
+- LinkedIn account email: private or employer-related?
+- SQLite OK? Bot language Polish?
+- Installed: Python, Git (yes), VS Code, Docker Desktop?
+- Is this Windows PC also used for work for the current employer?
+
+Profile
+- CV text; technologies must-have / nice-to-have / avoid; target seniority and years.
+
+Critical criteria
+- Accepted contract types (B2B, mandate, project contract, freelance).
+- Hours per week min/max.
+- Work mode and allowed countries/cities.
+- Minimum rate (amount, currency, hourly/monthly, net B2B).
+- Accepted time zones / working hours.
+- Excluded industries and company types.
+
+Preferences & conflicts
+- Soft preferences for scoring.
+- Company blacklist (incl. clients/competitors of current contractors).
+- Non-compete / exclusivity clauses in current contracts.
+
+History & settings
+- Past applications to import.
+- Confirm threshold 80 and quiet hours 23:00–08:30.
+- Daily volume comfort ceiling (30 / 60 / 100).

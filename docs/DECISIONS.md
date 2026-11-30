@@ -23,9 +23,10 @@ reason — re-open a decision only with new information.
 | 16 | 2026-11-30 | LinkedIn: 3 search/preference alerts for Poland, all remote, daily email | Broad recall; the narrow part-time/B2B query matters most because alert emails show a limited number of offers |
 | 17 | 2026-11-30 | Foreign offers only from Polish sources; foreign job boards and the EU LinkedIn alert dropped | Owner's clarification of decision 15 |
 | 18 | 2026-11-30 | Work mode in scope: remote (Poland) and hybrid in Poznań; LinkedIn alert for Poznań hybrid added | Owner's choice |
+| 19 | 2026-11-30 | Keep the LinkedIn "Poznań hybrid" alert as all-Poland/any-mode; agent enforces hybrid-only-in-Poznań | LinkedIn would not save the city + hybrid filter; LLM classification handles it |
+| 20 | 2026-11-30 | Score penalties: foreign −15, hybrid −15, cumulative, floor 0 | Owner prefers remote, domestic offers; confirms the proposed foreign value |
 
 ## Proposed, awaiting confirmation
 
 - SQLite as the database.
 - Quiet hours behaviour: silent at night, 80+ sound notification deferred to 08:30.
-- Foreign score penalty value (−15).

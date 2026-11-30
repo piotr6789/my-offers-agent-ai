@@ -28,13 +28,16 @@ LLM is used for:
 
 Order matters: cheap filters and dedup before the LLM, so only surviving offers cost tokens.
 
-## Foreign offers
+## Foreign and hybrid offers (score penalties)
 
-`normalize` sets an `is_foreign` flag from location / hiring entity (rule-based first,
-the LLM classification may correct it). `scoring` subtracts a configurable penalty
-(`FOREIGN_SCORE_PENALTY`, default 15, floor 0) from the LLM score and keeps both raw and
-final scores for later calibration. `notify` renders the 🌍 Zagraniczna label. Foreign
-offers are never filtered out or reordered.
+`normalize` sets `is_foreign` and `work_mode` from location / hiring entity (rule-based
+first, the LLM classification may correct it). `scoring` subtracts configurable penalties
+from the LLM score — `FOREIGN_SCORE_PENALTY=15` and `HYBRID_SCORE_PENALTY=15`, cumulative,
+floor 0 — and keeps both raw and final scores for later calibration. `notify` renders the
+🌍 Zagraniczna label. Penalised offers are never reordered.
+
+Hybrid outside Poznań is rejected by `filters` only when the LLM is confident about it;
+otherwise the offer passes tagged "uncertain".
 
 ## Deduplication (cheapest first)
 
@@ -92,12 +95,14 @@ Dropped: RemoteOK, We Work Remotely, HN "Who is hiring", Upwork — foreign job 
 | Alert | Location | Filters |
 |---|---|---|
 | `("part-time" OR "part time" OR "niepełny etat" OR "B2B" OR "freelance" OR "kontrakt") AND (".NET" OR "C#" OR Python OR Angular OR React OR Vue OR TypeScript OR JavaScript)` | Poland | Remote |
-| Same part-time/B2B query as above | Poznań | Hybrid |
+| Same part-time/B2B query as above (meant as Poznań hybrid; LinkedIn kept Poland, no filter) | Poland | — (any mode) |
 | `(".NET" OR "C#" OR Python OR Angular OR React OR Vue OR TypeScript OR JavaScript OR Azure) AND (developer OR engineer OR programista)` | Poland | Remote |
 | Job preferences: 9 developer titles (Full Stack, .NET, Python, Frontend, Backend, Angular, React, Vue.js, TypeScript) | Poland | Remote |
 | "Top job picks for you" recommendations | — | — |
 
 LinkedIn ignores the employment-type filter in saved alerts, so most alert results are
-full-time; part-time/B2B detection is the agent's job.
+full-time; part-time/B2B detection is the agent's job. It also failed to save a Poznań +
+hybrid alert, so one alert covers all of Poland in any work mode — the agent enforces
+"hybrid only in Poznań".
 
 Each source must be fetched in a way compatible with its terms of service.

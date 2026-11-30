@@ -37,8 +37,13 @@ owner did with it.
   "Worldwide". Foreign offers:
   - are delivered like any other offer (same discovery order, never hidden),
   - always carry a visible **🌍 Zagraniczna** label in the Telegram message,
-  - get a **weaker score**: a configurable penalty subtracted from the LLM score
-    (proposed default −15, floor 0), so they reach the 80+ sound threshold less often.
+  - get a **weaker score**: −15 points from the LLM score (configurable, floor 0), so
+    they reach the 80+ sound threshold less often.
+- **Work mode**: remote (Poland) or hybrid **in Poznań only**.
+  - Hybrid in Poznań: delivered with **−15 points** score penalty (configurable).
+  - Hybrid outside Poznań: rejected when the classification is confident, otherwise
+    delivered tagged "uncertain".
+  - Penalties add up (e.g. foreign + hybrid = −30), floor 0.
   Unclear location → treat as domestic, tag as uncertain.
 - Status changes are always confirmed by the owner.
 
@@ -71,6 +76,7 @@ company, other. Reasons feed scoring calibration.
 | 16 | Web dashboard (kanban, stats, filters) | ✅ later | Telegram is enough for MVP |
 | 17 | Market analytics (tech & rates in part-time B2B) | ✅ later | |
 | 18 | Foreign offers with 🌍 label and score penalty | ✅ | See behavioural rules |
+| 19 | Hybrid (Poznań) score penalty −15 | ✅ | See behavioural rules |
 
 ## Volume risk
 

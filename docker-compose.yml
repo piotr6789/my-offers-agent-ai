@@ -1,0 +1,11 @@
+services:
+  agent:
+    build: .
+    env_file: .env
+    environment:
+      DB_PATH: /app/data/offers.db
+    volumes:
+      - ./data:/app/data
+    # Replaced by the long-running worker command once the scheduler exists.
+    command: ["init-db"]
+    restart: "no"

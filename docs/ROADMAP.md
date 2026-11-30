@@ -5,7 +5,7 @@ Estimated total: 40–60 hours, working MVP after stage 2.
 | Stage | Scope | Status |
 |---|---|---|
 | 0 | Repository, docs, project context | ✅ done |
-| 1 | Foundation: data model, SQLite, project layout, Docker, `.env` | ⬜ |
+| 1 | Foundation: data model, SQLite, project layout, Docker, `.env` | ✅ done |
 | 2 | MVP: one source → DB → Telegram message | ⬜ |
 | 3 | Status buttons (Applied / Skip + reason / Save), application memory | ⬜ |
 | 4 | Deduplication (URL, key, fuzzy), sightings, reposts | ⬜ |
@@ -22,7 +22,8 @@ rate/contract data, ToS-compatible access, effort); owner picks MVP source.
 - ✅ Telegram bot `@piotr_offers_bot` works; token and chat id in local `.env`.
 - ✅ Dedicated Gmail created and set as the LinkedIn email.
 - ✅ LinkedIn alerts configured (see `ARCHITECTURE.md`).
-- ✅ Python 3.12 installed.
+- ✅ Python 3.12, WSL2 and Docker Desktop installed; repo moved out of OneDrive to
+  `C:\projekty\my-offers-agent-ai`.
 - ⬜ Anthropic Console account + API key.
 - ⬜ Before production (stage 7): revoke the Telegram token (it was pasted in chat).
 
@@ -30,7 +31,7 @@ rate/contract data, ToS-compatible access, effort); owner picks MVP source.
 
 Setup
 - SQLite OK? Bot language Polish?
-- Installed: VS Code, Docker Desktop?
+- Installed: VS Code?
 - Is this Windows PC also used for work for the current employer?
 
 Profile

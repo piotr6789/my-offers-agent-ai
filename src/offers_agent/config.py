@@ -1,0 +1,36 @@
+"""Settings loaded from environment variables (and a local .env file)."""
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+
+class ConfigError(RuntimeError):
+    """Raised when a required setting is missing."""
+
+
+@dataclass(frozen=True)
+class Settings:
+    telegram_bot_token: str
+    telegram_chat_id: str
+    anthropic_api_key: str
+    db_path: Path
+
+    def require(self, *names: str) -> None:
+        missing = [n for n in names if not getattr(self, n)]
+        if missing:
+            env_names = ", ".join(n.upper() for n in missing)
+            raise ConfigError(f"Missing settings in .env: {env_names}")
+
+
+def load_settings(env_file: Path | None = None) -> Settings:
+    # Real environment variables win over .env, so Docker/VPS can override.
+    load_dotenv(env_file or Path.cwd() / ".env", override=False)
+    return Settings(
+        telegram_bot_token=os.getenv("TELEGRAM_BOT_TOKEN", "").strip(),
+        telegram_chat_id=os.getenv("TELEGRAM_CHAT_ID", "").strip(),
+        anthropic_api_key=os.getenv("ANTHROPIC_API_KEY", "").strip(),
+        db_path=Path(os.getenv("DB_PATH", "data/offers.db")),
+    )

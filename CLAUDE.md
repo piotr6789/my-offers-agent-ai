@@ -10,7 +10,28 @@ clearly violate critical criteria, scores the rest with an LLM (informational on
 pushes them to Telegram in the order they were found. The owner decides and applies
 manually; the agent only records the status the owner reports via Telegram buttons.
 
-Status: **pre-MVP** — repository and docs only, no code yet. See `docs/ROADMAP.md`.
+Status: **stage 1 (foundation) done** — package, SQLite schema, Telegram client, CLI,
+Docker. No sources or scheduler yet. See `docs/ROADMAP.md`.
+
+## Commands
+
+```powershell
+.\.venv\Scripts\python -m pip install -e ".[dev]"   # install (venv lives in .venv)
+.\.venv\Scripts\python -m pytest -q                 # tests
+.\.venv\Scripts\offers-agent init-db                # create data/offers.db
+.\.venv\Scripts\offers-agent check-telegram --silent
+docker compose build; docker compose run --rm agent check-telegram --silent
+```
+
+## Code layout
+
+| Path | Responsibility |
+|---|---|
+| `src/offers_agent/models.py` | `Offer`, `OfferStatus`, `WorkMode` |
+| `src/offers_agent/db.py` | SQLite schema (`offers`, `sightings`, `status_events`) and access |
+| `src/offers_agent/config.py` | `Settings` from env / `.env` |
+| `src/offers_agent/notify/telegram.py` | Telegram Bot API client (silent flag, inline buttons) |
+| `src/offers_agent/cli.py` | `offers-agent` entry point |
 
 ## Where to look
 
@@ -53,7 +74,11 @@ answered, update the relevant doc in the same PR as the change.
 
 - Development: Windows 11, PowerShell 5.1, Python, Docker Desktop (WSL2).
 - Production (later): small Linux VPS running the same Docker Compose setup.
-- Repo lives in a OneDrive-synced folder; keep large/local data in gitignored `data/`.
+- Repo lives in `C:\projekty\my-offers-agent-ai` (outside OneDrive); local data in
+  gitignored `data/`.
+- In PowerShell, refresh PATH before calling `python`/`docker` if a command is not
+  found (they were installed after the session started). Docker's progress output on
+  stderr shows up as `NativeCommandError` — it is not a failure.
 
 ## Communication
 

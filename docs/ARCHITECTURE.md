@@ -63,7 +63,16 @@ and flagged.
 | `scheduler` | Polling loop per source, health checks |
 | `db` | SQLite schema and access |
 
-Names are a plan, not yet code — update this table when the code lands.
+Implemented so far (stage 1): `db`, `notify` (Telegram client only), plus `models`,
+`config` and `cli`. The rest is still a plan — update this table when code lands.
+
+## Data model (SQLite)
+
+- `offers` — one row per unique offer; normalized fields, `is_foreign`, current `status`.
+- `sightings` — every publication of an offer on a source (`UNIQUE(source, external_id)`);
+  multiple sightings per offer = "also seen on".
+- `status_events` — append-only history of status changes with optional reason
+  (e.g. skip reason), used later for scoring calibration.
 
 ## Stack
 

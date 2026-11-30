@@ -25,8 +25,9 @@ reason — re-open a decision only with new information.
 | 18 | 2026-11-30 | Work mode in scope: remote (Poland) and hybrid in Poznań; LinkedIn alert for Poznań hybrid added | Owner's choice |
 | 19 | 2026-11-30 | Keep the LinkedIn "Poznań hybrid" alert as all-Poland/any-mode; agent enforces hybrid-only-in-Poznań | LinkedIn would not save the city + hybrid filter; LLM classification handles it |
 | 20 | 2026-11-30 | Score penalties: foreign −15, hybrid −15, cumulative, floor 0 | Owner prefers remote, domestic offers; confirms the proposed foreign value |
+| 21 | 2026-11-30 | SQLite via stdlib `sqlite3` (no ORM), `httpx` for HTTP, `python-dotenv`, `pytest` | Small dependency surface; schema is simple enough without an ORM |
+| 22 | 2026-11-30 | Repo outside OneDrive with `.venv` inside it; Docker Desktop used from stage 1 | OneDrive would sync thousands of venv files and the `.env`; owner wants to work with Docker right away |
 
 ## Proposed, awaiting confirmation
 
-- SQLite as the database.
 - Quiet hours behaviour: silent at night, 80+ sound notification deferred to 08:30.

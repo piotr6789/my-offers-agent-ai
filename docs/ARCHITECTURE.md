@@ -92,6 +92,7 @@ Dropped: RemoteOK, We Work Remotely, HN "Who is hiring", Upwork — foreign job 
 | Alert | Location | Filters |
 |---|---|---|
 | `("part-time" OR "part time" OR "niepełny etat" OR "B2B" OR "freelance" OR "kontrakt") AND (".NET" OR "C#" OR Python OR Angular OR React OR Vue OR TypeScript OR JavaScript)` | Poland | Remote |
+| Same part-time/B2B query as above | Poznań | Hybrid |
 | `(".NET" OR "C#" OR Python OR Angular OR React OR Vue OR TypeScript OR JavaScript OR Azure) AND (developer OR engineer OR programista)` | Poland | Remote |
 | Job preferences: 9 developer titles (Full Stack, .NET, Python, Frontend, Backend, Angular, React, Vue.js, TypeScript) | Poland | Remote |
 | "Top job picks for you" recommendations | — | — |

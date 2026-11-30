@@ -10,9 +10,10 @@ clearly violate critical criteria, scores the rest with an LLM (informational on
 pushes them to Telegram in the order they were found. The owner decides and applies
 manually; the agent only records the status the owner reports via Telegram buttons.
 
-Status: **stage 3 done** — direct sources justjoin.it, nofluffjobs.com, solid.jobs are
-polled, stored, pre-filtered by stack keywords and delivered to Telegram with status
-buttons handled by a separate bot process (all silent, no scoring yet).
+Status: **stage 4 done** — direct sources justjoin.it, nofluffjobs.com, solid.jobs are
+polled, deduplicated across sources (sightings, possible duplicates, reposts), stored,
+pre-filtered by stack keywords and delivered to Telegram with status buttons handled by a
+separate bot process (all silent, no scoring yet).
 See `docs/ROADMAP.md`.
 
 ## Commands
@@ -43,8 +44,9 @@ later polls fetch and deliver only URLs not seen before.
 | `src/offers_agent/notify/format.py` | Offer → Telegram HTML message |
 | `src/offers_agent/http.py` | `PoliteClient`: honest user agent, delay between requests |
 | `src/offers_agent/sources/` | `Source` interface, JSON-LD + sitemap helpers, one module per site |
+| `src/offers_agent/dedup.py` | Company/title keys, title similarity, duplicate / possible / repost matching |
 | `src/offers_agent/filters.py` | Recall-first pre-filter (owner's stack keywords) |
-| `src/offers_agent/pipeline.py` | `poll_source` (discover → fetch new → store → filter), `deliver_pending` |
+| `src/offers_agent/pipeline.py` | `poll_source` (discover → fetch new → dedup → store → filter), `deliver_pending`, `refresh_messages` |
 | `src/offers_agent/bot.py` | Status buttons, skip reasons, undo, `/zapisane` `/aplikowane` `/statystyki` |
 | `src/offers_agent/cli.py` | `offers-agent` entry point (`init-db`, `check-telegram`, `poll`, `bot`) |
 

@@ -2,6 +2,7 @@
 
 from html import escape
 
+from offers_agent.bot import SKIP_REASONS
 from offers_agent.filters import matched_stack
 from offers_agent.models import Offer, WorkMode
 
@@ -34,7 +35,40 @@ def _salary(offer: Offer) -> str:
     return f"{amount.replace(',', ' ')} {offer.rate_currency or ''}/{unit}".strip()
 
 
-def format_offer(offer: Offer) -> str:
+STATUS_WORDS = {
+    "new": "bez decyzji",
+    "shown": "bez decyzji",
+    "saved": "zapisana",
+    "skipped": "pominięta",
+    "applied": "aplikowałeś",
+    "reply": "odpowiedź",
+    "interview": "rozmowa",
+    "rejected": "odrzucenie",
+}
+
+
+def _link(url: str, text: str) -> str:
+    return f'<a href="{escape(url, quote=True)}">{escape(text)}</a>'
+
+
+def _extras_lines(extras: dict) -> list[str]:
+    lines = []
+    if extras.get("also_seen"):
+        links = [_link(url, SOURCE_LABELS.get(src, src)) for src, url in extras["also_seen"]]
+        lines.append("👀 Także na: " + ", ".join(links))
+    if extras.get("possible_duplicate"):
+        title, company, url = extras["possible_duplicate"]
+        lines.append(f"⚠️ Możliwy duplikat: {_link(url, f'{title} — {company}')}")
+    if extras.get("repost"):
+        first_seen, status, reason = extras["repost"]
+        line = f"🔁 Repost — widziana {first_seen[:10]}, status: {STATUS_WORDS.get(status, status)}"
+        if reason in SKIP_REASONS:
+            line += f" ({SKIP_REASONS[reason]})"
+        lines.append(line)
+    return lines
+
+
+def format_offer(offer: Offer, extras: dict | None = None) -> str:
     labels = []
     if offer.is_foreign:
         labels.append("🌍 Zagraniczna")
@@ -47,7 +81,6 @@ def format_offer(offer: Offer) -> str:
         f"📍 {escape(offer.location or '?')}" + (f"  {' '.join(labels)}" if labels else ""),
         f"📄 {escape(contracts)}   💰 {escape(_salary(offer))}",
         f"🧩 {escape(', '.join(matched_stack(offer)))}",
-        f'🔗 <a href="{escape(offer.url, quote=True)}">'
-        f"{escape(SOURCE_LABELS.get(offer.source, offer.source))}</a>",
+        f"🔗 {_link(offer.url, SOURCE_LABELS.get(offer.source, offer.source))}",
     ]
-    return "\n".join(lines)
+    return "\n".join(lines + _extras_lines(extras or {}))

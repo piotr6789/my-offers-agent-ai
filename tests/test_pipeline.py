@@ -80,7 +80,11 @@ def test_deliver_pending_sends_in_order_once(tmp_path):
     poll_source(conn, FakeSource([]))
     poll_source(
         conn,
-        FakeSource(["a", "b"], offers={"a": make_offer("a"), "b": make_offer("b")}),
+        FakeSource(
+            ["a", "b"],
+            # Different titles: identical ones would be merged as duplicates.
+            offers={"a": make_offer("a"), "b": make_offer("b", title="Angular Developer")},
+        ),
     )
     sent = []
 

@@ -27,7 +27,12 @@ CREATE TABLE IF NOT EXISTS offers (
     status         TEXT NOT NULL DEFAULT 'new',
     filter_reason  TEXT,
     notified_at    TEXT,
-    message_id     INTEGER
+    message_id     INTEGER,
+    company_key    TEXT NOT NULL DEFAULT '',
+    title_key      TEXT NOT NULL DEFAULT '',
+    possible_duplicate_of INTEGER REFERENCES offers(id),
+    repost_of      INTEGER REFERENCES offers(id),
+    needs_refresh  INTEGER NOT NULL DEFAULT 0
 );
 
 -- Every offer URL a source has listed, including the silent first-run baseline.
@@ -79,6 +84,11 @@ MIGRATIONS = [
     ("offers", "filter_reason", "TEXT"),
     ("offers", "notified_at", "TEXT"),
     ("offers", "message_id", "INTEGER"),
+    ("offers", "company_key", "TEXT NOT NULL DEFAULT ''"),
+    ("offers", "title_key", "TEXT NOT NULL DEFAULT ''"),
+    ("offers", "possible_duplicate_of", "INTEGER REFERENCES offers(id)"),
+    ("offers", "repost_of", "INTEGER REFERENCES offers(id)"),
+    ("offers", "needs_refresh", "INTEGER NOT NULL DEFAULT 0"),
 ]
 
 
@@ -94,6 +104,7 @@ def connect(db_path: Path) -> sqlite3.Connection:
         existing = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
         if column not in existing:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+    conn.execute("CREATE INDEX IF NOT EXISTS offers_company_key ON offers (company_key)")
     conn.commit()
     return conn
 
@@ -106,12 +117,20 @@ def find_offer_id(conn: sqlite3.Connection, source: str, external_id: str) -> in
     return row["offer_id"] if row else None
 
 
-def add_offer(conn: sqlite3.Connection, offer: Offer) -> tuple[int, bool]:
+def add_offer(
+    conn: sqlite3.Connection,
+    offer: Offer,
+    *,
+    company_key: str = "",
+    title_key: str = "",
+    possible_duplicate_of: int | None = None,
+    repost_of: int | None = None,
+) -> tuple[int, bool]:
     """Store an offer and its first sighting.
 
     Returns (offer_id, created). If this exact source/external_id was stored
-    before, nothing is inserted and created is False. Cross-source duplicate
-    detection belongs to the dedup stage, not here.
+    before, nothing is inserted and created is False. Cross-source matching
+    happens in `dedup` before this is called; its result comes in as keys/refs.
     """
     existing = find_offer_id(conn, offer.source, offer.external_id)
     if existing is not None:
@@ -124,8 +143,9 @@ def add_offer(conn: sqlite3.Connection, offer: Offer) -> tuple[int, bool]:
             INSERT INTO offers (title, company, url, description, location, work_mode,
                                 is_foreign, contract_types, rate_min, rate_max,
                                 rate_currency, rate_unit, published_at, first_seen_at,
-                                status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                status, company_key, title_key, possible_duplicate_of,
+                                repost_of)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 offer.title,
@@ -143,6 +163,10 @@ def add_offer(conn: sqlite3.Connection, offer: Offer) -> tuple[int, bool]:
                 offer.published_at.isoformat() if offer.published_at else None,
                 now,
                 OfferStatus.NEW,
+                company_key,
+                title_key,
+                possible_duplicate_of,
+                repost_of,
             ),
         )
         offer_id = cur.lastrowid
@@ -284,6 +308,85 @@ def _row_to_offer(row: sqlite3.Row) -> Offer:
         rate_unit=row["rate_unit"],
         published_at=datetime.fromisoformat(row["published_at"]) if row["published_at"] else None,
     )
+
+
+def add_sighting(conn: sqlite3.Connection, offer_id: int, offer: Offer) -> None:
+    """Attach another publication of an already known offer and flag its message
+    for a refresh ("also seen on ...")."""
+    with conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO sightings (offer_id, source, external_id, url, seen_at)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (offer_id, offer.source, offer.external_id, offer.url, _now()),
+        )
+        conn.execute("UPDATE offers SET needs_refresh = 1 WHERE id = ?", (offer_id,))
+
+
+def offers_by_company_key(
+    conn: sqlite3.Connection, company_key: str, since: datetime
+) -> list[sqlite3.Row]:
+    """Offers of one company with their latest sighting time, newer than `since`."""
+    return conn.execute(
+        """
+        SELECT o.id, o.title_key, MAX(s.seen_at) AS last_seen_at
+        FROM offers o JOIN sightings s ON s.offer_id = o.id
+        WHERE o.company_key = ?
+        GROUP BY o.id
+        HAVING last_seen_at >= ?
+        ORDER BY o.id
+        """,
+        (company_key, since.isoformat(timespec="seconds")),
+    ).fetchall()
+
+
+def offers_missing_keys(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    return conn.execute(
+        "SELECT id, company, title FROM offers WHERE company_key = '' OR title_key = ''"
+    ).fetchall()
+
+
+def set_keys(conn: sqlite3.Connection, offer_id: int, company_key: str, title_key: str) -> None:
+    with conn:
+        conn.execute(
+            "UPDATE offers SET company_key = ?, title_key = ? WHERE id = ?",
+            (company_key, title_key, offer_id),
+        )
+
+
+def offers_to_refresh(conn: sqlite3.Connection) -> list[tuple[int, int, Offer]]:
+    """Delivered offers whose message should be re-rendered: (id, message_id, offer)."""
+    rows = conn.execute(
+        """
+        SELECT o.*, s.source, s.external_id
+        FROM offers o
+        JOIN sightings s ON s.id = (SELECT MIN(id) FROM sightings WHERE offer_id = o.id)
+        WHERE o.needs_refresh = 1 AND o.message_id IS NOT NULL
+        ORDER BY o.id
+        """
+    ).fetchall()
+    return [(row["id"], row["message_id"], _row_to_offer(row)) for row in rows]
+
+
+def clear_refresh(conn: sqlite3.Connection, offer_id: int) -> None:
+    with conn:
+        conn.execute("UPDATE offers SET needs_refresh = 0 WHERE id = ?", (offer_id,))
+
+
+def offer_extras(conn: sqlite3.Connection, offer_id: int) -> dict:
+    """Context shown under an offer: other sightings, possible duplicate, repost."""
+    offer = get_offer_row(conn, offer_id)
+    sightings = conn.execute(
+        "SELECT source, url FROM sightings WHERE offer_id = ? ORDER BY id", (offer_id,)
+    ).fetchall()
+    extras: dict = {"also_seen": [(r["source"], r["url"]) for r in sightings[1:]]}
+    if offer["possible_duplicate_of"]:
+        ref = get_offer_row(conn, offer["possible_duplicate_of"])
+        extras["possible_duplicate"] = (ref["title"], ref["company"], ref["url"])
+    if offer["repost_of"]:
+        ref = get_offer_row(conn, offer["repost_of"])
+        last = status_history(conn, ref["id"])[-1]
+        extras["repost"] = (ref["first_seen_at"], ref["status"], last["reason"])
+    return extras
 
 
 def set_status(

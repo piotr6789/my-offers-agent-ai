@@ -26,7 +26,7 @@ endpoints disallowed in robots.txt (e.g. `/api/`). Sites that block plain HTTP g
 | olx.pl, gowork.pl, praca.pl, infopraca.pl | general | mostly allowed | not probed | — | — | Skip (low IT quality, duplicates) |
 | rocketjobs.pl | general (Just Join IT's sister) | same as justjoin | ✅ | ✅ | sitemap (~13k) | Skip — IT offers are on justjoin.it |
 | pl.jooble.org, nuzle.pl | aggregators | partly restricted | — | — | — | Skip — only duplicates of other boards |
-| inhire.io | IT | allowed; `app.inhire.io` has none | ✅ | ❌ | none — offers render client-side from an undisclosed backend; sitemap lists only blog posts | **Skipped** — no public structured data; profile-based model is a privacy risk; low activity |
+| inhire.io | IT | allowed; `app.inhire.io` has none | ✅ | ❌ | none — offers render client-side from an undisclosed backend; sitemap lists only blog posts | **Email alerts** — no direct fetching possible; profile must stay hidden from companies |
 | LinkedIn | general | — | — | — | job-alert emails | Already set up (email alerts) |
 
 ## Implementation status
@@ -72,8 +72,9 @@ each board's **email alerts** to the dedicated Gmail; the IMAP reader (stage 6) 
 | LinkedIn | ✅ | 3 alerts — see `ARCHITECTURE.md` |
 | pracuj.pl | ✅ | Saved search with notifications on; email channel and first email to confirm |
 | bulldogjob.pl | ✅ | Alert set up |
-| theprotocol.it | ⬜ pending | — |
-| pl.indeed.com | ⬜ pending | — |
+| theprotocol.it | ✅ | Alert set up |
+| pl.indeed.com | ✅ | Alert set up |
+| inhire.io | ⬜ in progress | Email notifications available; profile hidden from companies, current employer blocked if possible |
 | useme.com | ❌ skipped | No offer alerts |
 
 Account rules for every board: registered with the dedicated Gmail, CV not uploaded,
@@ -84,4 +85,4 @@ be built from real alert emails once they arrive (stage 6).
 
 - Terms of service for justjoin.it and nofluffjobs.com could not be fetched automatically
   (JS-rendered / connection closed); read them manually before going to production.
-- Owner: finish alerts on theprotocol.it and pl.indeed.com; confirm pracuj.pl sends email.
+- Owner: finish inhire.io notifications; confirm that pracuj.pl sends email.

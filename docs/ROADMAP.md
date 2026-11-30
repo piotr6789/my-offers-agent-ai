@@ -11,7 +11,8 @@ Estimated total: 40–60 hours, working MVP after stage 2.
 | 4 | Deduplication (URL, key, fuzzy), sightings, reposts | ✅ done |
 | 5 | LLM scoring and part-time/B2B classification | ✅ done — verified live 2026-11-30 |
 | 6 | Email-alert sources (LinkedIn, theprotocol, pracuj, bulldogjob, useme, indeed) via Gmail/IMAP, watchlist | ⬜ |
-| 7 | 24/7 on VPS, health monitoring, failure alerts | ⬜ |
+| 7 | Health monitoring and failure alerts | ✅ done |
+| 7b | 24/7 run on the owner's PC (Docker Desktop, autostart); VPS later | ⬜ next |
 | 8 | Weekly source ranking, feedback loop, later dashboard & analytics | ⬜ |
 
 Parallel task: **source discovery** — research and rate candidate sources (offer volume,
@@ -26,14 +27,17 @@ rate/contract data, ToS-compatible access, effort); owner picks MVP source.
   `C:\projekty\my-offers-agent-ai`.
 - ✅ Candidate profile (`profile/profile.md`, local only) and criteria (stage 5).
 - ✅ Anthropic API key in `.env`, 5 USD credits, auto-reload off; live scoring check done.
-- ⬜ Before production (stage 7): revoke the Telegram token (it was pasted in chat).
+- ⏸ Revoking the Telegram token (it was pasted in chat): owner decided 2026-11-30 to keep
+  the current token for now; revisit before moving to a VPS.
 
 ## Open questions for the owner
 
-- Is this Windows PC also used for work for the current employer?
 - Past applications to import into the database?
 - Daily volume comfort ceiling — check after the first days of real scoring.
 
-Answered on 2026-11-30 (see `REQUIREMENTS.md` → Owner's criteria): SQLite, Polish bot,
+Answered on 2026-11-30: the PC is private (not used for the current employer) → the
+agent runs on it first, VPS later (decision 42).
+
+Also answered on 2026-11-30 (see `REQUIREMENTS.md` → Owner's criteria): SQLite, Polish bot,
 contract types, hours, work mode, rate, languages, time zones, industries, blacklist,
 non-compete, preferences, threshold 80, quiet hours.

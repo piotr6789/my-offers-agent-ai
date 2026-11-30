@@ -47,6 +47,10 @@ def poll_source(
     backfill_keys(conn)
     urls = list(dict.fromkeys(source.discover()))  # sitemaps may repeat URLs
     stats.listed = len(urls)
+    if not urls:
+        # A board never has zero offers: the page layout or sitemap probably changed.
+        db.record_poll(conn, source.name, error="listing returned no offers")
+        return stats
 
     if not db.is_baselined(conn, source.name):
         # First run: remember everything currently listed without delivering it.
@@ -88,7 +92,10 @@ def poll_source(
             db.set_filter_reason(conn, offer_id, reason)
             stats.filtered += 1
 
-    db.record_poll(conn, source.name)
+    error = None
+    if new_urls and stats.fetched == 0:
+        error = f"all {stats.failed} offer fetches failed"
+    db.record_poll(conn, source.name, error=error, new=stats.fetched)
     return stats
 
 
@@ -102,6 +109,22 @@ class ScoreStats:
     rejected: int = 0
     unscored: int = 0
     deferred: int = 0
+    api_errors: int = 0
+    capped: int = 0
+    # Set when the API refuses every call (no credits, bad key): scoring stops for the
+    # cycle and offers keep waiting instead of going out unscored.
+    blocking_error: str | None = None
+
+    @property
+    def assessed(self) -> int:
+        return self.scored + self.rejected
+
+
+def is_blocking(exc: anthropic.APIError) -> bool:
+    """Errors that no retry fixes: invalid key, no permission, empty credit balance."""
+    if isinstance(exc, anthropic.AuthenticationError | anthropic.PermissionDeniedError):
+        return True
+    return "credit balance" in str(exc).lower()
 
 
 def score_pending(
@@ -124,6 +147,7 @@ def score_pending(
         if assess is not None:
             if calls >= max_calls_per_day:
                 stats.deferred += 1
+                stats.capped += 1
                 continue
             try:
                 calls += 1
@@ -131,6 +155,11 @@ def score_pending(
                 assessment = assess(offer)
             except anthropic.APIError as exc:
                 log.warning("scoring failed for offer %d: %s", offer_id, exc)
+                stats.api_errors += 1
+                if is_blocking(exc):
+                    stats.blocking_error = str(exc)
+                    stats.deferred += 1
+                    break
                 db.bump_score_attempts(conn, offer_id)
                 if attempts + 1 < MAX_SCORE_ATTEMPTS:
                     stats.deferred += 1

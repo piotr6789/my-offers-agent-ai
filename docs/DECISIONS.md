@@ -44,6 +44,9 @@ reason — re-open a decision only with new information.
 | 37 | 2026-11-30 | Hybrid decision model: code rules + model veto (`worth_showing_anyway`, fit ≥ 70) + weekly review of high-fit rejections; mixed dev titles bypass the title pre-filter | Owner's concern that static rules could drop vague but interesting offers; keeps rules predictable while giving nuance a path; same single LLM call, no extra cost |
 | 38 | 2026-11-30 | Workload: model extracts hours per week + verbatim evidence from any phrasing; code applies the hours limit; unstated workload stays rejected | Owner: part-time is rarely written literally ("0,5 FTE", "10 MD/mies."); live check 12/12 phrasings correct |
 | 39 | 2026-11-30 | Hours limit corrected from 30 h (3/4 FTE) to anything below 40 h (full time); supersedes the "max 3/4 FTE" in 34 and 38 | Owner: "everything below full time interests me" — 0,8 FTE must pass |
+| 40 | 2026-11-30 | Health monitoring as stateful Telegram alerts (sent once when a problem starts, "resolved" when it ends) + silent daily report at 09:00 + `/status`; the bot process runs a watchdog on the poller's heartbeat | A broken source or a dead poller would otherwise look like "no new offers"; one alert per incident avoids spam every 15 min; a process cannot report its own death |
+| 41 | 2026-11-30 | Blocking API errors (no credits, invalid key, no permission) stop scoring for the cycle without burning retry attempts; offers wait instead of going out unscored. Transient errors keep the 3-attempt rule of 36 | Without credits every offer would arrive unscored and unfiltered (dozens of rejectable messages); waiting + an alert is better and nothing is lost |
+| 42 | 2026-11-30 | Agent runs 24/7 on the owner's private PC (Docker Desktop) first; VPS later | The PC is private (not used for the current employer), so no privacy issue; free; move to VPS once stable |
 
 ## Proposed, awaiting confirmation
 

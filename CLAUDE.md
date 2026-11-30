@@ -10,11 +10,15 @@ clearly violate critical criteria, scores the rest with an LLM (informational on
 pushes them to Telegram in the order they were found. The owner decides and applies
 manually; the agent only records the status the owner reports via Telegram buttons.
 
-Status: **stage 5 code done** (live API check pending credits) — direct sources
+Status: **stages 0–5 and 7 (monitoring) done**; next: 24/7 run on the owner's private PC
+(stage 7b); email alerts (stage 6) postponed until enough alert emails arrive. Direct sources
 justjoin.it, nofluffjobs.com, solid.jobs are polled, deduplicated, pre-filtered, scored by
 Claude (facts extracted by the LLM, decisions made by code rules from the owner's
 criteria) and delivered to Telegram with status buttons, sound for 80+ outside quiet
-hours and a morning digest. Without `ANTHROPIC_API_KEY` offers go out unscored.
+hours and a morning digest. Without `ANTHROPIC_API_KEY` offers go out unscored. Health
+monitoring sends one Telegram alert per incident (broken/stale source, crashing cycles,
+dead poller via the bot's watchdog, Claude API blocked/failing, call cap, budget) plus a
+silent daily report and `/status`.
 See `docs/ROADMAP.md`.
 
 ## Commands
@@ -27,6 +31,7 @@ See `docs/ROADMAP.md`.
 .\.venv\Scripts\offers-agent poll --no-notify        # one cycle, store only (no Telegram, no LLM)
 .\.venv\Scripts\offers-agent poll --source justjoin  # one cycle for one source, with Telegram
 .\.venv\Scripts\offers-agent bot                     # handle Telegram buttons/commands
+.\.venv\Scripts\offers-agent health --report         # status report; exit 1 if poller stalled
 docker compose up -d --build                        # 24/7: services agent (poll) + bot
 docker compose logs -f agent
 ```
@@ -52,8 +57,9 @@ later polls fetch and deliver only URLs not seen before.
 | `src/offers_agent/quiet.py` | Quiet hours 23:00–08:30 Warsaw, sound rule (80+), last night window |
 | `profile/profile.md` | Candidate profile sent to the LLM — local only (gitignored), see `profile.example.md` |
 | `src/offers_agent/pipeline.py` | `poll_source` (discover → fetch new → dedup → store → pre-filter), `score_pending`, `deliver_pending`, `refresh_messages` |
-| `src/offers_agent/bot.py` | Status buttons, skip reasons, undo, `/zapisane` `/aplikowane` `/statystyki` |
-| `src/offers_agent/cli.py` | `offers-agent` entry point (`init-db`, `check-telegram`, `poll`, `bot`) |
+| `src/offers_agent/health.py` | Stateful alerts, LLM cost tracking, daily report, poller watchdog |
+| `src/offers_agent/bot.py` | Status buttons, skip reasons, undo, `/zapisane` `/aplikowane` `/statystyki` `/status`; runs the watchdog |
+| `src/offers_agent/cli.py` | `offers-agent` entry point (`init-db`, `check-telegram`, `poll`, `bot`, `health`) |
 
 ## Where to look
 

@@ -9,9 +9,11 @@ import sqlite3
 import time
 from html import escape
 
-from offers_agent import db
+from offers_agent import db, health
+from offers_agent.config import load_settings
 from offers_agent.models import OfferStatus
 from offers_agent.notify.telegram import TelegramClient, TelegramError
+from offers_agent.sources import ALL_SOURCES
 
 log = logging.getLogger(__name__)
 
@@ -134,6 +136,7 @@ HELP = (
     "/zapisane — zapisane oferty\n"
     "/aplikowane — oferty, na które aplikowałeś\n"
     "/statystyki — podsumowanie statusów\n"
+    "/status — stan agenta: źródła, błędy, koszt Claude'a\n"
     "/pomoc — ta lista"
 )
 
@@ -164,6 +167,10 @@ def handle_command(conn: sqlite3.Connection, text: str) -> str:
         lines = [f"<b>📊 Wysłane oferty: {sum(grouped.values())}</b>"]
         lines += [f"{label}: {n}" for label, n in sorted(grouped.items(), key=lambda kv: -kv[1])]
         return "\n".join(lines)
+    if command == "/status":
+        settings = load_settings()
+        ctx = health.ReportContext(list(ALL_SOURCES), settings.llm_monthly_budget_usd)
+        return health.build_report(conn, ctx)
     return HELP
 
 
@@ -192,7 +199,16 @@ def run(conn: sqlite3.Connection, tg: TelegramClient) -> None:
     stored = db.kv_get(conn, OFFSET_KEY)
     offset = int(stored) if stored else None
     log.info("bot started")
+
+    def notify(text: str, silent: bool) -> None:
+        tg.send_message(text, silent=silent)
+
     while True:
+        try:
+            # The poller cannot report its own death; the bot checks its heartbeat.
+            health.watchdog(conn, notify)
+        except Exception:
+            log.exception("watchdog failed")
         try:
             updates = tg.get_updates(offset)
         except TelegramError as exc:

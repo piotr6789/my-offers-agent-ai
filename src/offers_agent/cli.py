@@ -9,7 +9,7 @@ from html import escape
 
 import httpx
 
-from offers_agent import bot, db, quiet
+from offers_agent import bot, db, health, quiet
 from offers_agent.config import ConfigError, load_settings
 from offers_agent.http import PoliteClient
 from offers_agent.models import OfferStatus
@@ -111,18 +111,24 @@ def _morning_digest(conn, telegram: TelegramClient) -> None:
     db.kv_set(conn, DIGEST_KEY, end.isoformat())
 
 
-def _run_cycle(conn, sources, telegram: TelegramClient | None, scorer, max_calls: int) -> None:
+def _run_cycle(conn, sources, telegram: TelegramClient | None, scorer, settings) -> None:
     rates = exchange_rates(conn)
     for source in sources:
         try:
             stats = poll_source(conn, source, rates)
-        except httpx.HTTPError as exc:
-            log.error("%s: discovery failed: %s", source.name, exc)
-            db.record_poll(conn, source.name, error=str(exc))
+        except Exception as exc:
+            # One broken source (network or a changed page layout) must not stop the
+            # others; repeated failures raise a health alert.
+            log.error(
+                "%s: poll failed: %s", source.name, exc,
+                exc_info=not isinstance(exc, httpx.HTTPError),
+            )
+            db.record_poll(conn, source.name, error=f"{type(exc).__name__}: {exc}")
             continue
         log.info("%s", stats)
     if telegram is None:
         return
+    max_calls = settings.max_llm_calls_per_day
     score_stats = score_pending(conn, scorer.assess if scorer else None, rates, max_calls)
     log.info("%s", score_stats)
 
@@ -152,6 +158,35 @@ def _run_cycle(conn, sources, telegram: TelegramClient | None, scorer, max_calls
         log.error("Telegram delivery failed: %s", exc)
         return
     log.info("delivered %d offer(s), refreshed %d message(s)", sent, refreshed)
+    _health_checks(conn, sources, telegram, score_stats if scorer else None, settings)
+
+
+def _notifier(telegram: TelegramClient):
+    def notify(text: str, silent: bool) -> None:
+        telegram.send_message(text, silent=silent)
+
+    return notify
+
+
+def _health_checks(conn, sources, telegram: TelegramClient, score_stats, settings) -> None:
+    """Alerts and the daily report; a failure here must not affect offer delivery."""
+    notify = _notifier(telegram)
+    names = [source.name for source in sources]
+    try:
+        health.check_sources(conn, notify, names)
+        if score_stats is not None:
+            health.check_llm(
+                conn,
+                notify,
+                score_stats,
+                settings.llm_monthly_budget_usd,
+                settings.max_llm_calls_per_day,
+            )
+        health.daily_report(
+            conn, notify, health.ReportContext(names, settings.llm_monthly_budget_usd)
+        )
+    except TelegramError as exc:
+        log.error("health notification failed: %s", exc)
 
 
 def cmd_poll(args: argparse.Namespace) -> int:
@@ -166,19 +201,29 @@ def cmd_poll(args: argparse.Namespace) -> int:
     client = PoliteClient(delay=args.delay)
     sources = [ALL_SOURCES[name](client) for name in names]
     conn = db.connect(settings.db_path)
+    if scorer is not None:
+        scorer.on_usage = lambda model, usage: health.record_llm_usage(conn, model, usage)
+    notify = _notifier(telegram) if telegram else None
+
     def cycle() -> None:
-        _run_cycle(conn, sources, telegram, scorer, settings.max_llm_calls_per_day)
+        _run_cycle(conn, sources, telegram, scorer, settings)
 
     try:
         while True:
             if not args.loop:
                 cycle()
                 return 0
+            error = None
             try:
                 cycle()
-            except Exception:
+            except Exception as exc:
                 # A 24/7 loop must survive unexpected errors; next cycle starts fresh.
                 log.exception("cycle failed")
+                error = f"{type(exc).__name__}: {exc}"
+            try:
+                health.cycle_finished(conn, notify, args.interval, error)
+            except Exception:
+                log.exception("health bookkeeping failed")
             log.info("next cycle in %d min", args.interval)
             time.sleep(args.interval * 60)
     finally:
@@ -198,6 +243,25 @@ def cmd_bot(args: argparse.Namespace) -> int:
     finally:
         conn.close()
         telegram.close()
+    return 0
+
+
+def cmd_health(args: argparse.Namespace) -> int:
+    """Exit 0 when the poller finished a cycle recently (Docker healthcheck), else 1."""
+    settings = load_settings()
+    conn = db.connect(settings.db_path)
+    try:
+        if args.report:
+            names = list(ALL_SOURCES)
+            print(health.build_report(
+                conn, health.ReportContext(names, settings.llm_monthly_budget_usd)
+            ))
+        stalled = health.poller_stalled(conn)
+    finally:
+        conn.close()
+    if stalled is not None:
+        print(f"poller silent for {int(stalled.total_seconds() // 60)} min", file=sys.stderr)
+        return 1
     return 0
 
 
@@ -227,6 +291,10 @@ def main(argv: list[str] | None = None) -> int:
     poll.set_defaults(func=cmd_poll)
 
     sub.add_parser("bot", help="handle Telegram buttons and commands").set_defaults(func=cmd_bot)
+
+    hc = sub.add_parser("health", help="exit 1 if the poller stopped finishing cycles")
+    hc.add_argument("--report", action="store_true", help="also print the status report")
+    hc.set_defaults(func=cmd_health)
 
     args = parser.parse_args(argv)
     try:

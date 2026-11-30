@@ -104,7 +104,7 @@ def test_different_company_or_role_is_not_a_match(conn):
 
 
 def test_pipeline_attaches_cross_source_duplicate(conn):
-    poll_source(conn, FakeSource([]))
+    poll_source(conn, FakeSource(["https://old"]))
     poll_source(conn, FakeSource(["u1"], offers={"u1": offer("justjoin", "1")}))
     original_id = conn.execute("SELECT id FROM offers").fetchone()[0]
     db.mark_notified(conn, original_id, message_id=55)
@@ -125,7 +125,7 @@ def test_pipeline_attaches_cross_source_duplicate(conn):
 def test_pipeline_stores_possible_duplicate_and_repost_with_hints(conn):
     old = store(conn, offer("justjoin", "1"), seen_days_ago=60)
     db.set_status(conn, old, "skipped", reason="rate")
-    poll_source(conn, FakeSource([]))
+    poll_source(conn, FakeSource(["https://old"]))
 
     src = FakeSource(
         ["r", "p"],
@@ -147,6 +147,6 @@ def test_pipeline_stores_possible_duplicate_and_repost_with_hints(conn):
 
 def test_backfill_keys_for_old_rows(conn):
     db.add_offer(conn, offer("justjoin", "1"))  # stored without keys
-    poll_source(conn, FakeSource([]))
+    poll_source(conn, FakeSource(["https://old"]))
     row = conn.execute("SELECT company_key, title_key FROM offers").fetchone()
     assert tuple(row) == ("acme", "senior dotnet developer")

@@ -42,6 +42,7 @@ reason — re-open a decision only with new information.
 | 35 | 2026-11-30 | CV summary kept in gitignored `profile/profile.md` without contact data or employer names | Profile is sent to the API with each offer; it should not live on GitHub |
 | 36 | 2026-11-30 | No API key / repeated API failures → offer delivered unscored ("❔ Bez oceny") instead of being held back | Recall first: the owner must never lose an offer because of the model |
 | 37 | 2026-11-30 | Hybrid decision model: code rules + model veto (`worth_showing_anyway`, fit ≥ 70) + weekly review of high-fit rejections; mixed dev titles bypass the title pre-filter | Owner's concern that static rules could drop vague but interesting offers; keeps rules predictable while giving nuance a path; same single LLM call, no extra cost |
+| 38 | 2026-11-30 | Workload: model extracts hours per week + verbatim evidence from any phrasing; code applies the 30 h (3/4 FTE) limit; unstated workload stays rejected | Owner: part-time is rarely written literally ("0,5 FTE", "10 MD/mies."); live check 12/12 phrasings correct, incl. 0,8 FTE rejected by the hours rule |
 
 ## Proposed, awaiting confirmation
 

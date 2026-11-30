@@ -27,6 +27,7 @@ FOREIGN_PENALTY = 15
 HYBRID_PENALTY = 15
 ENGLISH_C1_PENALTY = 15
 MAX_OFFICE_DAYS_PER_MONTH = 2
+MAX_HOURS_PER_WEEK = 30  # 3/4 of a 40 h full-time job
 # A rule-rejected offer is still delivered when the model flags it as worth showing
 # and its fit score is at least this high.
 EXCEPTION_MIN_FIT = 70
@@ -41,11 +42,21 @@ class Assessment(BaseModel):
     )
     workload: Literal["part_time", "full_time_negotiable", "full_time", "unspecified"] = Field(
         description=(
-            "part_time: below full time (e.g. 1/2, 3/4 FTE, 20-30 h/week, few days a week). "
+            "part_time: any workload below full time, however it is expressed. "
             "full_time_negotiable: full time but the offer explicitly allows fewer hours. "
-            "full_time: full time / 40 h / 160 h per month. "
-            "unspecified: hours not mentioned at all."
+            "full_time: full time / 1 FTE / 40 h per week / 160-168 h per month. "
+            "unspecified: workload not stated anywhere in the offer."
         )
+    )
+    hours_per_week: float | None = Field(
+        description=(
+            "Weekly hours implied by the offer (1 FTE = 40 h; 0.5 FTE = 20 h; 80 h/month = "
+            "18.5 h; 10 man-days/month = 18.5 h; 3 days/week = 24 h). Use the upper bound of "
+            "a range. null if the workload is not stated as a number or fraction."
+        )
+    )
+    workload_evidence: str | None = Field(
+        description="Short verbatim fragment of the offer that states the workload, else null."
     )
     flexible_hours: bool = Field(description="Offer explicitly mentions flexible working hours.")
     work_mode: Literal["remote", "hybrid", "onsite", "unknown"]
@@ -110,6 +121,17 @@ The candidate's criteria (code rejects offers that clearly break them):
 - B2B contract only (freelance invoiced as B2B is fine).
 - At most 3/4 of full time; full time is fine only if fewer hours are explicitly possible.
   Offers that do not state the workload are treated as full time.
+
+Reading the workload - it is rarely written as "part-time"; recognise any form, in Polish
+or English, and fill workload, hours_per_week and workload_evidence:
+- fractions of a full-time job: "0,5 FTE", "0.75 FTE", "1/2 etatu", "pół etatu", "3/4 etatu",
+  "niepełny etat", "część etatu", "part-time", "half-time";
+- hours: "20 h/tydzień", "20-30h per week", "80 h/mies.", "do 100 godzin miesięcznie",
+  "kontrakt godzinowy, ok. 60 h w miesiącu";
+- days: "2-3 dni w tygodniu", "10 MD/mies.", "8 man-days per month", "dostępność 3 dni";
+- board metadata "part_time" in contract types also means part time;
+- full time: "pełny etat", "full-time", "1 FTE", "40h/tydz.", "160 h/mies.", "8h dziennie";
+- negotiable: "możliwy niepełny wymiar", "open to part-time", "elastyczny wymiar godzin".
 - Rate at least 80 PLN/h net B2B (any currency); without a rate, mid level or higher.
 - Remote, or hybrid in Poznan with at most 1-2 office days per month. No on-site work.
 - English up to B2 (C1+ is a minus); no other required foreign language.
@@ -195,6 +217,19 @@ def _rate_range(a: Assessment, offer: Offer, rates: dict[str, float]):
     return hourly_pln(low, cur, unit, rates), hourly_pln(high, cur, unit, rates)
 
 
+def effective_workload(a: Assessment) -> str:
+    """The model's workload label, overridden by the hours it read when they are known.
+
+    Hours decide: up to 3/4 FTE is part time even if the model labelled it otherwise,
+    and more than that is full time unless the offer explicitly allows fewer hours.
+    """
+    if a.hours_per_week is None:
+        return a.workload
+    if a.hours_per_week <= MAX_HOURS_PER_WEEK:
+        return "part_time"
+    return "full_time_negotiable" if a.workload == "full_time_negotiable" else "full_time"
+
+
 def apply_rules(a: Assessment | None, offer: Offer, rates: dict[str, float]) -> Verdict:
     """Owner's criteria (docs/REQUIREMENTS.md) applied to an assessment."""
     v = Verdict()
@@ -208,10 +243,11 @@ def apply_rules(a: Assessment | None, offer: Offer, rates: dict[str, float]) -> 
     v.raw_score = a.fit_score  # kept for rejected offers too (weekly review of rejections)
     v.hourly_min, v.hourly_max = _rate_range(a, offer, rates)
     best_rate = v.hourly_max if v.hourly_max is not None else v.hourly_min
+    workload = effective_workload(a)
 
     rejects = [
         (a.b2b_possible == "no", "brak umowy B2B"),
-        (a.workload in ("full_time", "unspecified"), "pełny etat / brak informacji o wymiarze"),
+        (workload in ("full_time", "unspecified"), "pełny etat / brak informacji o wymiarze"),
         (best_rate is not None and best_rate < MIN_HOURLY_PLN, "stawka poniżej 80 PLN/h"),
         (best_rate is None and a.seniority in ("intern", "junior"), "junior bez podanej stawki"),
         (a.work_mode == "onsite", "praca stacjonarna"),
@@ -259,10 +295,13 @@ def apply_rules(a: Assessment | None, offer: Offer, rates: dict[str, float]) -> 
         penalty += ENGLISH_C1_PENALTY
         v.labels.append("🇬🇧 Angielski C1+")
 
-    if a.workload == "part_time":
-        v.labels.append("⏱ Niepełny etat")
-    elif a.workload == "full_time_negotiable":
+    if workload == "part_time":
+        hours = f" (~{a.hours_per_week:g} h/tydz.)" if a.hours_per_week else ""
+        v.labels.append(f"⏱ Niepełny etat{hours}")
+    elif workload == "full_time_negotiable":
         v.labels.append("⏱ Pełny etat, możliwy niepełny")
+    if a.workload_evidence and workload in ("part_time", "full_time_negotiable"):
+        v.summary = f"{v.summary} Wymiar: „{a.workload_evidence}”."
     if a.flexible_hours:
         v.labels.append("🕐 Elastyczne godziny")
     if a.work_mode == "unknown":

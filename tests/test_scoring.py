@@ -22,6 +22,7 @@ def assessment(**overrides) -> Assessment:
         english_level="b2", other_required_language=None, stack_fit="match",
         pure_devops_or_infra=False, fit_score=90, summary_pl="Pasuje.",
         worth_showing_anyway=False, exception_reason_pl=None,
+        hours_per_week=None, workload_evidence=None,
     )
     data.update(overrides)
     return Assessment(**data)
@@ -85,6 +86,27 @@ def test_vetoed_onsite_offer_is_labelled_and_penalized():
     assert v.reject_reason is None
     assert "🏢 Stacjonarnie: Kraków" in v.labels
     assert v.score == 65
+
+
+@pytest.mark.parametrize(
+    "workload, hours, expected_reject",
+    [
+        ("unspecified", 20, False),  # "0,5 FTE" read as 20 h → part time despite label
+        ("full_time", 30, False),  # exactly 3/4 FTE
+        ("part_time", 32, True),  # 0.8 FTE is more than 3/4
+        ("full_time_negotiable", 40, False),
+        ("part_time", None, False),
+    ],
+)
+def test_hours_decide_the_workload(workload, hours, expected_reject):
+    v = verdict(workload=workload, hours_per_week=hours)
+    assert (v.reject_reason is not None) is expected_reject
+
+
+def test_part_time_label_shows_hours_and_evidence():
+    v = verdict(workload="part_time", hours_per_week=20, workload_evidence="0,5 FTE")
+    assert "⏱ Niepełny etat (~20 h/tydz.)" in v.labels
+    assert v.summary.endswith("Wymiar: „0,5 FTE”.")
 
 
 def test_all_broken_rules_are_listed():

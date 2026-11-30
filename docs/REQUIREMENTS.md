@@ -56,7 +56,7 @@ The candidate profile (CV summary without personal data) lives in the gitignored
 | Technologies | No must-have. Any technology from the CV fits. "X or other backend/frontend technology" fits. DB-centric roles with a .NET/Python option fit. AI/LLM developer roles open to any language fit (master's in AI). |
 | Avoid | Pure DevOps / SRE / cloud-infrastructure roles → rejected. Azure is fine together with the owner's languages. Roles requiring only technologies outside the CV → rejected. |
 | Contract | B2B only (freelance fine when invoiced B2B). UoP-only → rejected. |
-| Workload | Max 3/4 FTE, no minimum. Explicit full time → rejected. **B2B without stated hours → rejected** (assumed full time). Full time with an explicit option of fewer hours → accepted. |
+| Workload | Max 3/4 FTE (30 h/week), no minimum. Explicit full time → rejected. **B2B without stated hours → rejected** (assumed full time; confirmed again 2026-11-30 — part-time offers are rarer, that is accepted). Full time with an explicit option of fewer hours → accepted. Part time is recognised in any form ("0,5 FTE", "pół etatu", "20 h/tydz.", "80 h/mies.", "10 MD/mies.", "2–3 dni w tygodniu", "part-time"…), converted to hours per week; the hours decide (0,8 FTE = 32 h → rejected). |
 | Rate | If stated: ≥ 80 PLN/h net B2B, any currency (NBP rate). Range counts by its upper bound. Month = 168 h, day = 8 h. If not stated: mid level or higher (junior/intern rejected). Years of experience ignored. |
 | Languages | Owner: Polish, English B2. English C1/C2 required → −15. Any other required language → rejected. |
 | Time zones, industries, company blacklist, non-compete | None. |

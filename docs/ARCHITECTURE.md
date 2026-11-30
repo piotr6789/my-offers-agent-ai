@@ -39,7 +39,10 @@ Split of responsibilities: **the LLM only reads the offer, code decides.**
    salaries below 80 PLN/h.
 2. `Scorer.assess` (Claude, default `claude-haiku-5-5`, effort `low`, structured output
    via `messages.parse` + Pydantic `Assessment`): B2B possible, workload (part-time /
-   full-time negotiable / full-time / unspecified), flexible hours, work mode, office city
+   full-time negotiable / full-time / unspecified) plus `hours_per_week` (FTE fractions,
+   monthly hours, man-days and days per week converted; 1 FTE = 40 h) and a verbatim
+   `workload_evidence`; `effective_workload` lets the hours override the label (≤ 30 h =
+   part time), flexible hours, work mode, office city
    and days per month, seniority, B2B rate (min/max/currency/unit), required English level,
    other required language, stack fit (match / open / partial / none), pure DevOps,
    `fit_score` 0–100 and a Polish one-line summary. "unknown"/null when not stated.

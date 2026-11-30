@@ -33,8 +33,10 @@ Order matters: cheap filters and dedup before the LLM, so only surviving offers 
 Split of responsibilities: **the LLM only reads the offer, code decides.**
 
 1. `filters.reject_reason` (before the LLM, free): non-programming titles (QA, PM, PO,
-   designer, analyst, support, admin, DevOps/SRE, SAP/Salesforce/ServiceNow, sales…),
-   junior/intern titles without a salary, and B2B-only salaries below 80 PLN/h.
+   designer, analyst, support, admin, DevOps/SRE, SAP/Salesforce/ServiceNow, sales…)
+   unless the title also names a programming role (developer, engineer, programista,
+   fullstack, backend, frontend…), junior/intern titles without a salary, and B2B-only
+   salaries below 80 PLN/h.
 2. `Scorer.assess` (Claude, default `claude-haiku-5-5`, effort `low`, structured output
    via `messages.parse` + Pydantic `Assessment`): B2B possible, workload (part-time /
    full-time negotiable / full-time / unspecified), flexible hours, work mode, office city
@@ -44,8 +46,13 @@ Split of responsibilities: **the LLM only reads the offer, code decides.**
    The system prompt = instructions + `profile/profile.md`, cached (`cache_control`).
 3. `apply_rules` turns the assessment into a verdict using the owner's criteria
    (`REQUIREMENTS.md`): rejections only on definite values (never on "unknown"); penalties
-   foreign −15, Poznań hybrid −15, English C1+ −15 (cumulative, floor 0); labels for
+   foreign −15, hybrid/on-site −15, English C1+ −15 (cumulative, floor 0); labels for
    part-time, flexible hours, hybrid, C1+, foreign and uncertain fields.
+   **Model veto:** the prompt also lists the criteria; when an offer breaks a rule but the
+   model sets `worth_showing_anyway` (vague/negotiable terms, rate just below the
+   threshold…) and `fit_score ≥ 70`, the offer is delivered with "⚠️ Wyjątek: <rule>" and
+   the model's reason instead of being rejected. `raw_score` is stored for rejected offers
+   too.
 4. Rates: `rates.hourly_pln` converts any currency/period to PLN/h (NBP table A, cached
    daily in `kv`; month = 168 h, day = 8 h, year = 2016 h).
 5. `pipeline.score_pending` stores the verdict (`filter_reason = "llm: …"` for rejections).
@@ -55,6 +62,8 @@ Split of responsibilities: **the LLM only reads the offer, code decides.**
 6. Delivery: only scored offers are sent, still in discovery order. Sound only for final
    score ≥ 80 outside quiet hours 23:00–08:30 Warsaw time; after 08:30 one digest message
    with sound lists the 80+ offers delivered during the night.
+7. Weekly review (silent message every 7 days): offers rejected by rules although the
+   model rated them 70+, with the rule that rejected them — input for tuning the rules.
 
 `poll --no-notify` stores offers only — no Telegram and no paid LLM calls.
 
@@ -161,10 +170,12 @@ Since stage 4, step 3 runs `dedup.find_match` before storing a new offer (see be
 
 ## Estimated cost
 
-- LLM (Haiku 5.5, $0.10 / $0.50 per 1M tokens): estimated ~$3–8/month for ~150–300
-  offers/day reaching the model (~4k input + ~400 output tokens each, profile cached).
-  Hard caps: `MAX_LLM_CALLS_PER_DAY` and the 10 USD/month limit in Claude Console.
-  Opus 5.5 would cost roughly 40× more (~$50+/month), so it is not the default.
+- LLM (Haiku 5.5, $0.10 / $0.50 per 1M tokens): ~3k input + ~500 output tokens per
+  offer ≈ $0.00055; 150–250 offers/day reaching the model ≈ **$2–6/month** (max ~$8 with
+  the default `MAX_LLM_CALLS_PER_DAY=500`), plus the 10 USD/month limit in Claude Console.
+  Sonnet 5.5 would be ~$15–30/month, Opus 5.5 ~$50–80/month. To be re-measured after the
+  first week from real token counts.
+- Total with a VPS: ≈ 25–47 PLN/month; without a VPS (own PC): ≈ 8–25 PLN/month.
 - VPS: ~4–5 EUR/month (e.g. Hetzner), only from the deployment stage.
 
 ## Candidate sources (to be verified in source discovery)

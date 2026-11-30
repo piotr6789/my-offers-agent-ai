@@ -21,6 +21,7 @@ def assessment(**overrides) -> Assessment:
         b2b_rate_min=None, b2b_rate_max=None, rate_currency=None, rate_unit="unknown",
         english_level="b2", other_required_language=None, stack_fit="match",
         pure_devops_or_infra=False, fit_score=90, summary_pl="Pasuje.",
+        worth_showing_anyway=False, exception_reason_pl=None,
     )
     data.update(overrides)
     return Assessment(**data)
@@ -60,6 +61,30 @@ def verdict(**overrides):
 )
 def test_rejections(overrides, reason):
     assert verdict(**overrides).reject_reason == reason
+
+
+def test_model_can_veto_a_rule_with_high_fit():
+    v = verdict(
+        workload="unspecified", fit_score=82, worth_showing_anyway=True,
+        exception_reason_pl="Firma pisze o elastycznym modelu współpracy.",
+    )
+    assert v.reject_reason is None
+    assert "⚠️ Wyjątek: pełny etat / brak informacji o wymiarze" in v.labels
+    assert "Mimo to warto: Firma pisze o elastycznym modelu współpracy." in v.summary
+    assert v.score == 82
+
+
+def test_veto_needs_high_fit():
+    v = verdict(workload="full_time", fit_score=60, worth_showing_anyway=True)
+    assert v.reject_reason == "pełny etat / brak informacji o wymiarze"
+    assert v.raw_score == 60  # kept for the weekly review
+
+
+def test_vetoed_onsite_offer_is_labelled_and_penalized():
+    v = verdict(work_mode="onsite", office_city="Kraków", fit_score=80, worth_showing_anyway=True)
+    assert v.reject_reason is None
+    assert "🏢 Stacjonarnie: Kraków" in v.labels
+    assert v.score == 65
 
 
 def test_unknowns_never_reject():
@@ -208,3 +233,37 @@ def test_api_errors_retry_then_deliver_unscored(conn):
 def test_daily_call_cap_defers_offers(conn):
     stats = score_pending(conn, lambda o: assessment(), RATES, max_calls_per_day=1)
     assert (stats.scored, stats.deferred) == (1, 1)
+
+
+class FakeTelegram:
+    def __init__(self):
+        self.sent = []
+
+    def send_message(self, text, silent=False, buttons=None):
+        self.sent.append((text, silent))
+        return 1
+
+
+def test_weekly_review_lists_high_fit_rejections(conn, monkeypatch):
+    from offers_agent import cli
+
+    results = {
+        "Python Developer": assessment(workload="full_time", fit_score=85),
+        "Angular Developer": assessment(workload="full_time", fit_score=40),
+    }
+    monkeypatch.setattr(quiet, "is_quiet", lambda now=None: False)
+    tg = FakeTelegram()
+
+    cli._weekly_review(conn, tg)  # first run only starts the clock
+    assert tg.sent == []
+    week_ago = datetime(2026, 1, 1, tzinfo=UTC).isoformat()
+    db.kv_set(conn, cli.REVIEW_KEY, week_ago)
+    score_pending(conn, lambda o: results[o.title], RATES)
+
+    cli._weekly_review(conn, tg)
+
+    (text, silent), = tg.sent
+    assert silent and "Python Developer" in text and "Angular Developer" not in text
+    assert "pełny etat / brak informacji o wymiarze" in text
+    cli._weekly_review(conn, tg)  # not again within a week
+    assert len(tg.sent) == 1

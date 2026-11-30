@@ -4,6 +4,7 @@ import argparse
 import logging
 import sys
 import time
+from datetime import UTC, datetime, timedelta
 from html import escape
 
 import httpx
@@ -53,6 +54,39 @@ def make_scorer(settings):
     if not settings.profile_path.exists():
         raise ConfigError(f"Candidate profile not found: {settings.profile_path}")
     return Scorer(settings.anthropic_api_key, settings.profile_path, settings.anthropic_model)
+
+
+REVIEW_KEY = "weekly_review_sent_at"
+REVIEW_EVERY = timedelta(days=7)
+REVIEW_MIN_FIT = 70
+
+
+def _weekly_review(conn, telegram: TelegramClient) -> None:
+    """Once a week: rejected offers the model rated highly, to check the rules."""
+    if quiet.is_quiet():
+        return
+    now = datetime.now(UTC)
+    last = db.kv_get(conn, REVIEW_KEY)
+    if last is None:
+        # Start counting from the first run instead of reviewing everything at once.
+        db.kv_set(conn, REVIEW_KEY, now.isoformat())
+        return
+    since = datetime.fromisoformat(last)
+    if now - since < REVIEW_EVERY:
+        return
+    rows = db.rejected_with_high_fit(conn, since, REVIEW_MIN_FIT)
+    lines = [f"🧐 <b>Przegląd tygodnia: odrzucone przez reguły, a model ocenił na {REVIEW_MIN_FIT}+</b>"]
+    if rows:
+        lines += [
+            f'• {r["raw_score"]} — <a href="{escape(r["url"], quote=True)}">{escape(r["title"])}</a>'
+            f' ({escape(r["company"])}) — {escape(r["filter_reason"].removeprefix("llm: "))}'
+            for r in rows
+        ]
+        lines.append("Jeśli któraś powinna była przyjść, daj znać — poprawimy reguły.")
+    else:
+        lines.append("Brak — reguły niczego wartościowego nie wycięły.")
+    telegram.send_message("\n".join(lines), silent=True)
+    db.kv_set(conn, REVIEW_KEY, now.isoformat())
 
 
 DIGEST_KEY = "morning_digest_window_end"
@@ -112,6 +146,7 @@ def _run_cycle(conn, sources, telegram: TelegramClient | None, scorer, max_calls
         sent = deliver_pending(conn, send)
         refreshed = refresh_messages(conn, edit)
         _morning_digest(conn, telegram)
+        _weekly_review(conn, telegram)
     except TelegramError as exc:
         # Undelivered offers stay pending and are retried next cycle.
         log.error("Telegram delivery failed: %s", exc)

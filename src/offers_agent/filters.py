@@ -33,6 +33,13 @@ _NON_DEV_TITLE = re.compile(
     r"sap|salesforce|servicenow|controller|accountant|ksiegow|marketing)\b",
     re.I,
 )
+# A title that also names a programming role goes to the LLM even if it matches
+# _NON_DEV_TITLE (e.g. "QA Automation Engineer (.NET)", "Developer / Business Analyst").
+_DEV_TITLE = re.compile(
+    r"\b(developer|engineer|programista|programmer|inżynier|inzynier|dev|fullstack|"
+    r"full stack|full-stack|backend|frontend)\b",
+    re.I,
+)
 _JUNIOR_TITLE = re.compile(r"\b(junior|intern|internship|trainee|stażysta|stazysta|staż|praktykant)\b", re.I)
 
 
@@ -44,7 +51,7 @@ def matched_stack(offer: Offer) -> list[str]:
 
 def reject_reason(offer: Offer, rates: dict[str, float] | None = None) -> str | None:
     """Why the offer is dropped before the LLM, or None if it goes on to scoring."""
-    if _NON_DEV_TITLE.search(offer.title):
+    if _NON_DEV_TITLE.search(offer.title) and not _DEV_TITLE.search(offer.title):
         return "rola poza programowaniem (tytuł)"
     no_salary = offer.rate_min is None and offer.rate_max is None
     if no_salary and _JUNIOR_TITLE.search(offer.title):

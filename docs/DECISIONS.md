@@ -41,6 +41,7 @@ reason — re-open a decision only with new information.
 | 34 | 2026-11-30 | B2B offers without stated hours are rejected (assumed full time); full time with an explicit option of fewer hours is accepted | Owner's explicit decision (max 3/4 FTE) |
 | 35 | 2026-11-30 | CV summary kept in gitignored `profile/profile.md` without contact data or employer names | Profile is sent to the API with each offer; it should not live on GitHub |
 | 36 | 2026-11-30 | No API key / repeated API failures → offer delivered unscored ("❔ Bez oceny") instead of being held back | Recall first: the owner must never lose an offer because of the model |
+| 37 | 2026-11-30 | Hybrid decision model: code rules + model veto (`worth_showing_anyway`, fit ≥ 70) + weekly review of high-fit rejections; mixed dev titles bypass the title pre-filter | Owner's concern that static rules could drop vague but interesting offers; keeps rules predictable while giving nuance a path; same single LLM call, no extra cost |
 
 ## Proposed, awaiting confirmation
 

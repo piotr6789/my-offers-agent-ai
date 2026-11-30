@@ -1,9 +1,11 @@
 """LLM assessment of an offer + deterministic rules that turn it into a verdict.
 
-The model only *reads* the offer (contract, hours, work mode, rate, languages,
-stack fit) and gives a raw fit score. Every reject/penalty decision is made here
-in code from the owner's criteria, so the rules are predictable and testable.
-Fields the model is unsure about are "unknown" and never cause a rejection.
+The model *reads* the offer (contract, hours, work mode, rate, languages, stack
+fit) and gives a raw fit score. Reject/penalty decisions are made here in code
+from the owner's criteria, so the rules are predictable and testable. Fields the
+model is unsure about are "unknown" and never cause a rejection. The model can
+veto a rule-based rejection (worth_showing_anyway + fit >= EXCEPTION_MIN_FIT):
+such offers are delivered with an "exception" label instead of being dropped.
 """
 
 import json
@@ -25,6 +27,9 @@ FOREIGN_PENALTY = 15
 HYBRID_PENALTY = 15
 ENGLISH_C1_PENALTY = 15
 MAX_OFFICE_DAYS_PER_MONTH = 2
+# A rule-rejected offer is still delivered when the model flags it as worth showing
+# and its fit score is at least this high.
+EXCEPTION_MIN_FIT = 70
 MAX_DESCRIPTION_CHARS = 20_000
 
 
@@ -74,6 +79,15 @@ class Assessment(BaseModel):
     summary_pl: str = Field(
         description="1-2 short sentences in Polish: why it fits and main doubts."
     )
+    worth_showing_anyway: bool = Field(
+        description=(
+            "True if the offer seems to break one of the candidate's criteria but could still "
+            "interest them (vague wording, negotiable terms, just below a threshold)."
+        )
+    )
+    exception_reason_pl: str | None = Field(
+        description="If worth_showing_anyway: one short sentence in Polish why, else null."
+    )
 
 
 INSTRUCTIONS = """\
@@ -91,6 +105,21 @@ Scoring (fit_score, 0-100) - how attractive the offer is for this candidate:
 - Minus: hybrid work, high English requirements, roles far from the candidate's stack.
 - Do NOT lower the score for required years of experience.
 - Do not apply penalties for rates, foreign location or contract type - code does that.
+
+The candidate's criteria (code rejects offers that clearly break them):
+- B2B contract only (freelance invoiced as B2B is fine).
+- At most 3/4 of full time; full time is fine only if fewer hours are explicitly possible.
+  Offers that do not state the workload are treated as full time.
+- Rate at least 80 PLN/h net B2B (any currency); without a rate, mid level or higher.
+- Remote, or hybrid in Poznan with at most 1-2 office days per month. No on-site work.
+- English up to B2 (C1+ is a minus); no other required foreign language.
+- No pure DevOps/SRE/infrastructure roles; technologies must relate to the profile.
+
+Exceptions: if an offer seems to break a criterion but could still be worth the
+candidate's attention (vague or negotiable terms, "rate open for experienced people",
+"flexible cooperation model", a rate just below the threshold), set
+worth_showing_anyway=true and explain why in one Polish sentence. Use it sparingly -
+not for offers that clearly and firmly break a criterion.
 
 Candidate profile:
 """
@@ -176,6 +205,7 @@ def apply_rules(a: Assessment | None, offer: Offer, rates: dict[str, float]) -> 
         return v
 
     v.summary = a.summary_pl
+    v.raw_score = a.fit_score  # kept for rejected offers too (weekly review of rejections)
     v.hourly_min, v.hourly_max = _rate_range(a, offer, rates)
     best_rate = v.hourly_max if v.hourly_max is not None else v.hourly_min
 
@@ -199,18 +229,30 @@ def apply_rules(a: Assessment | None, offer: Offer, rates: dict[str, float]) -> 
         (a.pure_devops_or_infra, "czysty DevOps / infrastruktura"),
         (a.stack_fit == "none", "technologie spoza profilu"),
     ]
-    for hit, reason in rejects:
-        if hit:
-            v.reject_reason = reason
+    violated = next((reason for hit, reason in rejects if hit), None)
+    if violated:
+        if not (a.worth_showing_anyway and a.fit_score >= EXCEPTION_MIN_FIT):
+            v.reject_reason = violated
             return v
+        # The model vetoes the rule: deliver, clearly marked as an exception.
+        v.labels.append(f"⚠️ Wyjątek: {violated}")
+        if a.exception_reason_pl:
+            v.summary = f"{a.summary_pl} Mimo to warto: {a.exception_reason_pl}"
 
     penalty = 0
     if offer.is_foreign:
         penalty += FOREIGN_PENALTY
-    if a.work_mode == "hybrid":
+    if a.work_mode in ("hybrid", "onsite"):
+        # On-site and non-Poznań hybrid only get here as model-vetoed exceptions.
         penalty += HYBRID_PENALTY
-        v.labels.append("🏢 Hybryda Poznań")
-        if a.office_days_per_month is None or a.office_city is None:
+        city = a.office_city or "?"
+        if a.work_mode == "onsite":
+            v.labels.append(f"🏢 Stacjonarnie: {city}")
+        elif "pozna" in city.lower() or a.office_city is None:
+            v.labels.append("🏢 Hybryda Poznań")
+        else:
+            v.labels.append(f"🏢 Hybryda: {city}")
+        if a.work_mode == "hybrid" and (a.office_days_per_month is None or a.office_city is None):
             v.labels.append("⚠️ Niepewne: częstotliwość biura")
     if a.english_level in ("c1", "c2"):
         penalty += ENGLISH_C1_PENALTY
@@ -227,7 +269,6 @@ def apply_rules(a: Assessment | None, offer: Offer, rates: dict[str, float]) -> 
     if a.b2b_possible == "unknown":
         v.labels.append("⚠️ Niepewne: B2B")
 
-    v.raw_score = a.fit_score
     v.score = max(0, a.fit_score - penalty)
     return v
 

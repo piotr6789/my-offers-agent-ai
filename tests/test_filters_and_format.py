@@ -34,7 +34,13 @@ def test_prefilter_passes_dev_roles_even_without_stack_keywords():
 def test_prefilter_rejects_non_dev_titles():
     assert reject_reason(offer(title="QA Tester")) == "rola poza programowaniem (tytuł)"
     assert reject_reason(offer(title="Senior Project Manager")) is not None
-    assert reject_reason(offer(title="DevOps Engineer")) is not None
+    assert reject_reason(offer(title="Business Analyst")) is not None
+
+
+def test_prefilter_lets_mixed_dev_titles_through_to_the_llm():
+    assert reject_reason(offer(title="QA Automation Engineer (.NET)")) is None
+    assert reject_reason(offer(title="Fullstack Developer / Business Analyst")) is None
+    assert reject_reason(offer(title="DevOps Engineer")) is None  # LLM decides "pure DevOps"
 
 
 def test_prefilter_rejects_junior_without_salary_only():

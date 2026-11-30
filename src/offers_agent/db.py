@@ -367,6 +367,20 @@ def top_offers_notified_between(
     ).fetchall()
 
 
+def rejected_with_high_fit(
+    conn: sqlite3.Connection, since: datetime, min_fit: int, limit: int = 30
+) -> list[sqlite3.Row]:
+    """LLM-rejected offers the model itself rated highly — for the weekly rule review."""
+    return conn.execute(
+        """
+        SELECT id, title, company, url, raw_score, filter_reason FROM offers
+        WHERE filter_reason LIKE 'llm:%' AND raw_score >= ? AND scored_at >= ?
+        ORDER BY raw_score DESC, id LIMIT ?
+        """,
+        (min_fit, since.isoformat(timespec="seconds"), limit),
+    ).fetchall()
+
+
 def kv_get(conn: sqlite3.Connection, key: str) -> str | None:
     row = conn.execute("SELECT value FROM kv WHERE key = ?", (key,)).fetchone()
     return row["value"] if row else None

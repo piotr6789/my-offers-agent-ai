@@ -1,0 +1,26 @@
+# Decision log
+
+Newest at the bottom. Before proposing an alternative to something listed here, read the
+reason — re-open a decision only with new information.
+
+| # | Date | Decision | Reason |
+|---|---|---|---|
+| 1 | 2026-11 | Mostly deterministic pipeline, LLM only for judgement tasks | Cost, speed, predictability, debuggability |
+| 2 | 2026-11 | Python | Owner's choice; best scraping ecosystem |
+| 3 | 2026-11 | Telegram as the notification channel | Native buttons, silent vs sound messages, free, simple |
+| 4 | 2026-11 | LinkedIn via private job-alert emails, no account access | LinkedIn ToS forbids scraping, ban risk; alerts are invisible to recruiters and employer |
+| 5 | 2026-11 | No fake LinkedIn account | ToS violation, quick ban, weaker results; alerts on real account are private anyway |
+| 6 | 2026-11 | No Facebook | Low-structure, spammy source; not worth it |
+| 7 | 2026-11 | Dedicated private Gmail for alerts, read via IMAP + app password (later stage) | Isolation from work email; simplest access for a single-purpose mailbox |
+| 8 | 2026-11 | Anthropic API key in Claude Console, 10 USD/month limit, no auto-reload | Subscription does not cover API; Agent SDK subscription credit is fragile for unattended 24/7 use |
+| 9 | 2026-11 | Develop on Windows 11, deploy to VPS (~4–5 EUR/month) via Docker Compose | Home PC sleeps/reboots (Windows Update); VPS is always on and isolated from work hardware |
+| 10 | 2026-11 | Recall over precision; no sorting by score; 80+ gets sound | Owner wants to judge offers personally and not miss anything |
+| 11 | 2026-11 | Reposts flagged, not dropped | Owner's explicit request |
+| 12 | 2026-11 | Gmail reply tracking deferred | Low value at low application volume; adds mailbox access |
+| 13 | 2026-11-30 | Repo `piotr6789/my-offers-agent-ai` (private), work via PRs merged by Claude, English commits without Co-Authored-By | Owner's workflow preference |
+| 14 | 2026-11-30 | Repo-local git identity = GitHub noreply address | Global git config uses the work email; privacy toward the current employer |
+
+## Proposed, awaiting confirmation
+
+- SQLite as the database.
+- Quiet hours behaviour: silent at night, 80+ sound notification deferred to 08:30.

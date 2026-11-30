@@ -75,14 +75,26 @@ def test_model_can_veto_a_rule_with_high_fit():
     assert v.score == 82
 
 
-def test_veto_needs_high_fit():
-    v = verdict(workload="full_time", fit_score=60, worth_showing_anyway=True)
+def test_veto_does_not_depend_on_fit_score():
+    v = verdict(
+        workload="unspecified", fit_score=40, worth_showing_anyway=True,
+        exception_reason_pl="Wymiar godzin do uzgodnienia.",
+    )
+    assert v.reject_reason is None and v.score == 40
+
+
+@pytest.mark.parametrize("reason", [None, "  "])
+def test_veto_needs_a_concrete_reason(reason):
+    v = verdict(workload="full_time", fit_score=95, worth_showing_anyway=True, exception_reason_pl=reason)
     assert v.reject_reason == "pełny etat / brak informacji o wymiarze"
-    assert v.raw_score == 60  # kept for the weekly review
+    assert v.raw_score == 95  # kept for the weekly review
 
 
 def test_vetoed_onsite_offer_is_labelled_and_penalized():
-    v = verdict(work_mode="onsite", office_city="Kraków", fit_score=80, worth_showing_anyway=True)
+    v = verdict(
+        work_mode="onsite", office_city="Kraków", fit_score=80, worth_showing_anyway=True,
+        exception_reason_pl="Biuro tylko na start projektu.",
+    )
     assert v.reject_reason is None
     assert "🏢 Stacjonarnie: Kraków" in v.labels
     assert v.score == 65

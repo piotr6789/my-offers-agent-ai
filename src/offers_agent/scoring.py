@@ -4,7 +4,8 @@ The model *reads* the offer (contract, hours, work mode, rate, languages, stack
 fit) and gives a raw fit score. Reject/penalty decisions are made here in code
 from the owner's criteria, so the rules are predictable and testable. Fields the
 model is unsure about are "unknown" and never cause a rejection. The model can
-veto a rule-based rejection (worth_showing_anyway + fit >= EXCEPTION_MIN_FIT):
+veto a rule-based rejection (worth_showing_anyway + a concrete reason; the fit score
+never decides delivery):
 such offers are delivered with an "exception" label instead of being dropped.
 """
 
@@ -31,7 +32,6 @@ MAX_OFFICE_DAYS_PER_MONTH = 2
 FULL_TIME_HOURS_PER_WEEK = 40  # anything below a 40 h full-time job counts as part time
 # A rule-rejected offer is still delivered when the model flags it as worth showing
 # and its fit score is at least this high.
-EXCEPTION_MIN_FIT = 70
 MAX_DESCRIPTION_CHARS = 20_000
 
 
@@ -142,8 +142,10 @@ or English, and fill workload, hours_per_week and workload_evidence:
 Exceptions: if an offer seems to break a criterion but could still be worth the
 candidate's attention (vague or negotiable terms, "rate open for experienced people",
 "flexible cooperation model", a rate just below the threshold), set
-worth_showing_anyway=true and explain why in one Polish sentence. Use it sparingly -
-not for offers that clearly and firmly break a criterion.
+worth_showing_anyway=true and explain why in one Polish sentence that names the concrete
+signal from the offer text. Use it sparingly - not for offers that clearly and firmly
+break a criterion, and never just because the fit is good: the decision must rest on
+what the offer says, not on fit_score.
 
 Candidate profile:
 """
@@ -274,13 +276,13 @@ def apply_rules(a: Assessment | None, offer: Offer, rates: dict[str, float]) -> 
     # All broken rules, not just the first, so reviews show the full picture.
     violated = "; ".join(reason for hit, reason in rejects if hit)
     if violated:
-        if not (a.worth_showing_anyway and a.fit_score >= EXCEPTION_MIN_FIT):
+        # The veto rests on a concrete reason from the offer, never on the fit score.
+        if not (a.worth_showing_anyway and (a.exception_reason_pl or "").strip()):
             v.reject_reason = violated
             return v
         # The model vetoes the rule: deliver, clearly marked as an exception.
         v.labels.append(f"⚠️ Wyjątek: {violated}")
-        if a.exception_reason_pl:
-            v.summary = f"{a.summary_pl} Mimo to warto: {a.exception_reason_pl}"
+        v.summary = f"{a.summary_pl} Mimo to warto: {a.exception_reason_pl}"
 
     penalty = 0
     if offer.is_foreign:

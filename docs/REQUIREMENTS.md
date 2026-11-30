@@ -62,7 +62,7 @@ The candidate profile (CV summary without personal data) lives in the gitignored
 | Time zones, industries, company blacklist, non-compete | None. |
 | Scoring preferences | Bonus for part-time and flexible hours (LLM fit score). All technologies and domains weighted equally. |
 | Sound | Final score ≥ 80, outside quiet hours. |
-| Exceptions | Rules are strict, but the model can veto a rejection for an offer it rates 70+ that may still be interesting (vague/negotiable terms); it arrives as "⚠️ Wyjątek". A weekly silent review lists rejected offers the model rated 70+. |
+| Exceptions | Rules are strict, but the model can veto a rejection when the offer text gives a concrete reason it may still be interesting (vague/negotiable terms) — the score never decides delivery (decision 44); it arrives as "⚠️ Wyjątek". A weekly silent review lists rejected offers the model rated 70+. |
 
 ## Offer status lifecycle
 

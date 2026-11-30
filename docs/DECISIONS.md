@@ -48,6 +48,7 @@ reason — re-open a decision only with new information.
 | 41 | 2026-11-30 | Blocking API errors (no credits, invalid key, no permission) stop scoring for the cycle without burning retry attempts; offers wait instead of going out unscored. Transient errors keep the 3-attempt rule of 36 | Without credits every offer would arrive unscored and unfiltered (dozens of rejectable messages); waiting + an alert is better and nothing is lost |
 | 42 | 2026-11-30 | Agent runs 24/7 on the owner's private PC (Docker Desktop) first; VPS later | The PC is private (not used for the current employer), so no privacy issue; free; move to VPS once stable |
 | 43 | 2026-11-30 | Watchdog grace period: after the bot starts or the machine wakes (gap > 5 min between bot loop ticks) the poller gets a full watchdog limit before "agent down" is reported; recovery is still reported at once | On a PC that reboots or sleeps, both processes resume together and the stale heartbeat would otherwise trigger a false alarm |
+| 44 | 2026-11-30 | Model veto no longer requires fit ≥ 70: it needs `worth_showing_anyway` plus a concrete reason from the offer text; supersedes the fit condition in 37. The weekly review of high-fit rejections stays (informational only) | Owner: the score must never decide whether an offer passes — only the criteria do |
 
 ## Proposed, awaiting confirmation
 

@@ -107,6 +107,8 @@ MIGRATIONS = [
     ("offers", "hourly_max", "REAL"),
     ("offers", "labels", "TEXT NOT NULL DEFAULT '[]'"),
     ("offers", "summary", "TEXT NOT NULL DEFAULT ''"),
+    ("source_state", "consecutive_failures", "INTEGER NOT NULL DEFAULT 0"),
+    ("source_state", "last_new_at", "TEXT"),
 ]
 
 
@@ -222,21 +224,78 @@ def is_baselined(conn: sqlite3.Connection, source: str) -> bool:
 
 
 def record_poll(
-    conn: sqlite3.Connection, source: str, *, error: str | None = None, baselined: bool = False
+    conn: sqlite3.Connection,
+    source: str,
+    *,
+    error: str | None = None,
+    baselined: bool = False,
+    new: int = 0,
 ) -> None:
+    """Remember a poll outcome for health checks.
+
+    An error counts up consecutive failures, a clean poll resets them; `new` > 0 (or a
+    baseline) moves the "last new URL seen" clock used to detect a silently broken source.
+    """
     now = _now()
     with conn:
         conn.execute(
             """
-            INSERT INTO source_state (source, baselined_at, last_poll_at, last_error)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO source_state (source, baselined_at, last_poll_at, last_error,
+                                      consecutive_failures, last_new_at)
+            VALUES (?, ?, ?, ?, ?, ?)
             ON CONFLICT (source) DO UPDATE SET
                 baselined_at = COALESCE(source_state.baselined_at, excluded.baselined_at),
                 last_poll_at = excluded.last_poll_at,
-                last_error   = excluded.last_error
+                last_error   = excluded.last_error,
+                consecutive_failures = CASE WHEN excluded.last_error IS NULL THEN 0
+                                       ELSE source_state.consecutive_failures + 1 END,
+                last_new_at  = COALESCE(excluded.last_new_at, source_state.last_new_at)
             """,
-            (source, now if baselined else None, now, error),
+            (
+                source,
+                now if baselined else None,
+                now,
+                error,
+                1 if error else 0,
+                now if baselined or new > 0 else None,
+            ),
         )
+
+
+def source_states(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    return conn.execute("SELECT * FROM source_state ORDER BY source").fetchall()
+
+
+def activity_since(conn: sqlite3.Connection, since: datetime) -> dict:
+    """Counts for the health report: per-source new URLs/offers and overall outcomes."""
+    ts = since.isoformat(timespec="seconds")
+    per_source: dict[str, dict[str, int]] = {}
+    for row in conn.execute(
+        "SELECT source, COUNT(*) AS n FROM seen_urls WHERE first_seen_at >= ? GROUP BY source",
+        (ts,),
+    ):
+        per_source.setdefault(row["source"], {})["urls"] = row["n"]
+    for row in conn.execute(
+        "SELECT source, COUNT(*) AS n FROM sightings WHERE seen_at >= ? GROUP BY source", (ts,)
+    ):
+        per_source.setdefault(row["source"], {})["offers"] = row["n"]
+    totals = conn.execute(
+        """
+        SELECT
+          (SELECT COUNT(*) FROM offers WHERE first_seen_at >= :ts) AS stored,
+          (SELECT COUNT(*) FROM sightings WHERE seen_at >= :ts)
+            - (SELECT COUNT(*) FROM offers WHERE first_seen_at >= :ts) AS duplicates,
+          (SELECT COUNT(*) FROM offers WHERE first_seen_at >= :ts
+             AND filter_reason IS NOT NULL AND filter_reason NOT LIKE 'llm:%') AS prefiltered,
+          (SELECT COUNT(*) FROM offers WHERE scored_at >= :ts
+             AND filter_reason LIKE 'llm:%') AS rule_rejected,
+          (SELECT COUNT(*) FROM offers WHERE notified_at >= :ts) AS delivered,
+          (SELECT COUNT(*) FROM offers
+             WHERE filter_reason IS NULL AND notified_at IS NULL) AS waiting
+        """,
+        {"ts": ts},
+    ).fetchone()
+    return {"sources": per_source, **dict(totals)}
 
 
 def set_filter_reason(conn: sqlite3.Connection, offer_id: int, reason: str) -> None:
@@ -384,6 +443,11 @@ def rejected_with_high_fit(
 def kv_get(conn: sqlite3.Connection, key: str) -> str | None:
     row = conn.execute("SELECT value FROM kv WHERE key = ?", (key,)).fetchone()
     return row["value"] if row else None
+
+
+def kv_delete(conn: sqlite3.Connection, key: str) -> None:
+    with conn:
+        conn.execute("DELETE FROM kv WHERE key = ?", (key,))
 
 
 def kv_set(conn: sqlite3.Connection, key: str, value: str) -> None:

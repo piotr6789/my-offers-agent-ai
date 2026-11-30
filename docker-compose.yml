@@ -11,6 +11,13 @@ services:
     # Poll all sources every 15 minutes and deliver new offers to Telegram.
     command: ["poll", "--loop", "--interval", "15"]
     restart: unless-stopped
+    # Unhealthy when no cycle finished within max(3 x interval, 45 min); the bot
+    # process sends the matching Telegram alert (watchdog).
+    healthcheck:
+      test: ["CMD", "offers-agent", "health"]
+      interval: 5m
+      timeout: 30s
+      start_period: 1h
 
   bot:
     build: .

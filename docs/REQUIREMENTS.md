@@ -88,7 +88,7 @@ technology, company, work mode / location, level, other. Reasons feed scoring ca
 | 11 | Source ranking report | ✅ | **Weekly** |
 | 12 | Company enrichment (size, reviews, funding) | ✅ | Curiosity only, non-critical |
 | 13 | Company careers-page watchlist | ✅ | |
-| 14 | Health monitoring (source stopped returning offers) | ✅ | Telegram alert |
+| 14 | Health monitoring (source stopped returning offers) | ✅ done | Telegram alerts, daily report, `/status`, watchdog — see ARCHITECTURE |
 | 15 | Quiet hours 23:00–08:30 | ✅ | |
 | 16 | Web dashboard (kanban, stats, filters) | ✅ later | Telegram is enough for MVP |
 | 17 | Market analytics (tech & rates in part-time B2B) | ✅ later | |

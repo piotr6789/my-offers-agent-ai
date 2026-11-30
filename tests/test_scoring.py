@@ -217,7 +217,7 @@ def test_last_quiet_window():
 @pytest.fixture
 def conn(tmp_path):
     c = db.connect(tmp_path / "t.db")
-    poll_source(c, FakeSource([]))
+    poll_source(c, FakeSource(["https://old"]))
     poll_source(
         c,
         FakeSource(

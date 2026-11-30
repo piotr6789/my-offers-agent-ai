@@ -145,6 +145,34 @@ because poller and bot write concurrently.
 
 Since stage 4, step 3 runs `dedup.find_match` before storing a new offer (see below).
 
+## Health monitoring (stage 7, `health.py`)
+
+Alerts go to the same Telegram chat; each is sent **once** when a problem starts (sound
+outside quiet hours, silent at night) and a silent "✅ resolved" follows when it ends.
+Open alerts are kept in `kv` as `alert:<key>`.
+
+| Alert | Trigger | Checked by |
+|---|---|---|
+| `source_fail:<name>` | 3 failed polls in a row: discovery error, page layout change (exception), empty listing, or every new offer fetch failing | poller, after each cycle |
+| `source_stale:<name>` | No new offer URL for 12 h (justjoin), 24 h (nofluffjobs), 72 h (others) — a silent parser break | poller |
+| `cycle` | 3 poll cycles in a row ended with an unexpected exception | poller |
+| `watchdog` | No finished cycle for max(3 × interval, 45 min) — process dead or stuck | **bot** process (a dead poller cannot report itself) |
+| `llm_blocked` | Claude API refuses calls: no credits, bad key, no permission. Scoring stops, offers wait (decision 41) | poller |
+| `llm_errors` | Transient API errors with no successful scoring for 3 cycles | poller |
+| daily cap | `MAX_LLM_CALLS_PER_DAY` reached (once per UTC day) | poller |
+| budget | Month-to-date Claude cost ≥ 80% of `LLM_MONTHLY_BUDGET_USD` (once per month) | poller |
+
+Cost tracking: `Scorer.on_usage` passes each response's `usage` to
+`health.record_llm_usage`, which prices it (Haiku 5.5: $0.10 / $0.50 per MTok in/out,
+cache write 1.25×, cache read 0.1×) and adds it to `kv` day and month totals. The
+Anthropic API has no balance endpoint, so the budget alert is based on this estimate.
+
+Daily report (silent, first cycle after 09:00 Warsaw) and `/status` in the bot: last
+cycle, per-source new URLs / offers in 24 h, new / duplicate / pre-filtered /
+rule-rejected / delivered / waiting offers, Claude calls and cost (today, month, budget),
+open alerts. `offers-agent health` exits 1 when the poller is stalled (Docker healthcheck;
+`--report` prints the report).
+
 ## Data model (SQLite)
 
 - `offers` — one row per unique offer; normalized fields, `is_foreign`, current `status`,
@@ -154,8 +182,8 @@ Since stage 4, step 3 runs `dedup.find_match` before storing a new offer (see be
   `score_attempts`, `assessment` JSON, `raw_score`, `score`, `hourly_min`/`hourly_max`
   in PLN/h, `labels` JSON, `summary`).
 - `seen_urls` — every URL a source listed (incl. the silent baseline), per source.
-- `source_state` — baseline time, last poll time and last error per source (input for
-  health monitoring later).
+- `source_state` — baseline time, last poll time, last error, consecutive failures and
+  time of the last new URL per source (input for health monitoring).
 - `kv` — small key/value store (Telegram update offset, NBP rates, daily LLM call count,
   last morning digest).
 - `sightings` — every publication of an offer on a source (`UNIQUE(source, external_id)`);

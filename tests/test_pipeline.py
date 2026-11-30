@@ -65,7 +65,7 @@ def test_later_poll_fetches_only_new_and_filters(tmp_path):
 
 def test_failed_fetch_is_retried_next_cycle(tmp_path):
     conn = db.connect(tmp_path / "t.db")
-    poll_source(conn, FakeSource([]))
+    poll_source(conn, FakeSource(["https://old"]))
 
     stats = poll_source(conn, FakeSource(["u1"], failing={"u1"}))
     assert stats.failed == 1
@@ -77,7 +77,7 @@ def test_failed_fetch_is_retried_next_cycle(tmp_path):
 
 def test_deliver_pending_sends_in_order_once(tmp_path):
     conn = db.connect(tmp_path / "t.db")
-    poll_source(conn, FakeSource([]))
+    poll_source(conn, FakeSource(["https://old"]))
     poll_source(
         conn,
         FakeSource(

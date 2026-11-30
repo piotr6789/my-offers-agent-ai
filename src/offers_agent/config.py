@@ -20,6 +20,7 @@ class Settings:
     anthropic_model: str = "claude-haiku-5-5"
     profile_path: Path = Path("profile/profile.md")
     max_llm_calls_per_day: int = 500
+    llm_monthly_budget_usd: float = 10.0
 
     def require(self, *names: str) -> None:
         missing = [n for n in names if not getattr(self, n)]
@@ -39,4 +40,5 @@ def load_settings(env_file: Path | None = None) -> Settings:
         anthropic_model=os.getenv("ANTHROPIC_MODEL", "claude-haiku-5-5").strip(),
         profile_path=Path(os.getenv("PROFILE_PATH", "profile/profile.md")),
         max_llm_calls_per_day=int(os.getenv("MAX_LLM_CALLS_PER_DAY", "500")),
+        llm_monthly_budget_usd=float(os.getenv("LLM_MONTHLY_BUDGET_USD", "10")),
     )

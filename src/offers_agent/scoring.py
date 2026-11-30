@@ -10,9 +10,10 @@ such offers are delivered with an "exception" label instead of being dropped.
 
 import json
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import anthropic
 from pydantic import BaseModel, Field
@@ -172,6 +173,8 @@ class Scorer:
     def __init__(self, api_key: str, profile_path: Path, model: str = DEFAULT_MODEL) -> None:
         self.model = model
         self._client = anthropic.Anthropic(api_key=api_key)
+        # Called with (model, response.usage) after every response, for cost tracking.
+        self.on_usage: Callable[[str, Any], None] | None = None
         # Stable prefix (instructions + profile) is cached across offers.
         self._system = [
             {
@@ -190,6 +193,8 @@ class Scorer:
             messages=[{"role": "user", "content": offer_prompt(offer)}],
             output_format=Assessment,
         )
+        if self.on_usage is not None:
+            self.on_usage(self.model, response.usage)
         if response.stop_reason == "refusal":
             log.warning("model refused offer %r", offer.title)
             return None

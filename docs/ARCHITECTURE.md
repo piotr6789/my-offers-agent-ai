@@ -53,7 +53,8 @@ Split of responsibilities: **the LLM only reads the offer, code decides.**
    part-time, flexible hours, hybrid, C1+, foreign and uncertain fields.
    **Model veto:** the prompt also lists the criteria; when an offer breaks a rule but the
    model sets `worth_showing_anyway` (vague/negotiable terms, rate just below the
-   threshold…) and `fit_score ≥ 70`, the offer is delivered with "⚠️ Wyjątek: <rule>" and
+   threshold…) with a concrete reason from the offer text (the fit score plays no part —
+   decision 44), the offer is delivered with "⚠️ Wyjątek: <rule>" and
    the model's reason instead of being rejected. `raw_score` is stored for rejected offers
    too.
 4. Rates: `rates.hourly_pln` converts any currency/period to PLN/h (NBP table A, cached

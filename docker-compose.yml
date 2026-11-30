@@ -1,13 +1,24 @@
+# Production run of the agent. Deployed automatically by .github/workflows/deploy.yml
+# on every push to main (self-hosted runner on the owner's PC).
+#
+# AGENT_HOME is the production folder holding the runtime state that is not in git:
+#   .env       secrets (Telegram, Anthropic, ...)
+#   data/      SQLite database
+#   profile/   candidate profile for the LLM
+# It is required on purpose: a plain `docker compose up` from a development checkout
+# must not silently replace the running agent with unmerged code and an empty database.
+name: offers-agent
+
 services:
   agent:
     build: .
-    env_file: .env
+    env_file: ${AGENT_HOME:?set AGENT_HOME to the production folder}/.env
     environment:
       DB_PATH: /app/data/offers.db
       PROFILE_PATH: /app/profile/profile.md
     volumes:
-      - ./data:/app/data
-      - ./profile:/app/profile:ro
+      - ${AGENT_HOME:?set AGENT_HOME}/data:/app/data
+      - ${AGENT_HOME:?set AGENT_HOME}/profile:/app/profile:ro
     # Poll all sources every 15 minutes and deliver new offers to Telegram.
     command: ["poll", "--loop", "--interval", "15"]
     restart: unless-stopped
@@ -21,11 +32,11 @@ services:
 
   bot:
     build: .
-    env_file: .env
+    env_file: ${AGENT_HOME:?set AGENT_HOME}/.env
     environment:
       DB_PATH: /app/data/offers.db
     volumes:
-      - ./data:/app/data
+      - ${AGENT_HOME:?set AGENT_HOME}/data:/app/data
     # Handles status buttons and commands from the owner's Telegram chat.
     command: ["bot"]
     restart: unless-stopped

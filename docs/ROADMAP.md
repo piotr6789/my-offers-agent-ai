@@ -13,6 +13,7 @@ Estimated total: 40–60 hours, working MVP after stage 2.
 | 6 | (next) Email-alert sources (LinkedIn, theprotocol, pracuj, bulldogjob, useme, indeed) via Gmail/IMAP, watchlist | ⬜ |
 | 7 | Health monitoring and failure alerts | ✅ done |
 | 7b | 24/7 run on the owner's PC (Docker Desktop, autostart); VPS later | ✅ running since 2026-11-30 |
+| 7c | Auto-deploy on merge to main (self-hosted runner) | ✅ done |
 | 8 | Weekly source ranking, feedback loop, later dashboard & analytics | ⬜ |
 
 Parallel task: **source discovery** — research and rate candidate sources (offer volume,

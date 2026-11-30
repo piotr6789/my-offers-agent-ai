@@ -19,8 +19,11 @@ reason — re-open a decision only with new information.
 | 12 | 2026-11 | Gmail reply tracking deferred | Low value at low application volume; adds mailbox access |
 | 13 | 2026-11-30 | Repo `piotr6789/my-offers-agent-ai` (private), work via PRs merged by Claude, English commits without Co-Authored-By | Owner's workflow preference |
 | 14 | 2026-11-30 | Repo-local git identity = GitHub noreply address | Global git config uses the work email; privacy toward the current employer |
+| 15 | 2026-11-30 | Foreign offers in scope, labelled 🌍 Zagraniczna, score penalty (default −15) | Owner wants foreign offers too, but domestic ones are preferred; label + penalty keep them visible without competing equally |
+| 16 | 2026-11-30 | LinkedIn: 3 search/preference alerts for Poland + 1 for European Union, all remote, daily email | Broad recall; the narrow part-time/B2B query matters most because alert emails show a limited number of offers |
 
 ## Proposed, awaiting confirmation
 
 - SQLite as the database.
 - Quiet hours behaviour: silent at night, 80+ sound notification deferred to 08:30.
+- Foreign score penalty value (−15).

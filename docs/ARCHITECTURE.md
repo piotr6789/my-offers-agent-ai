@@ -28,6 +28,14 @@ LLM is used for:
 
 Order matters: cheap filters and dedup before the LLM, so only surviving offers cost tokens.
 
+## Foreign offers
+
+`normalize` sets an `is_foreign` flag from location / hiring entity (rule-based first,
+the LLM classification may correct it). `scoring` subtracts a configurable penalty
+(`FOREIGN_SCORE_PENALTY`, default 15, floor 0) from the LLM score and keeps both raw and
+final scores for later calibration. `notify` renders the 🌍 Zagraniczna label. Foreign
+offers are never filtered out or reordered.
+
 ## Deduplication (cheapest first)
 
 1. Canonical URL (strip tracking params).
@@ -73,5 +81,18 @@ Polish IT: Just Join IT, No Fluff Jobs, theprotocol.it, Bulldogjob, Pracuj.pl, I
 Remote/contract: RemoteOK, We Work Remotely, HN "Who is hiring".
 Freelance: Useme, Upwork.
 Other: company careers-page watchlist, LinkedIn job-alert emails (daily, via IMAP).
+
+### LinkedIn alerts configured (2026-11-30, delivered to the dedicated Gmail)
+
+| Alert | Location | Filters |
+|---|---|---|
+| `("part-time" OR "part time" OR "niepełny etat" OR "B2B" OR "freelance" OR "kontrakt") AND (".NET" OR "C#" OR Python OR Angular OR React OR Vue OR TypeScript OR JavaScript)` | Poland | Remote |
+| Same query as above — produces **foreign** offers | European Union | Remote |
+| `(".NET" OR "C#" OR Python OR Angular OR React OR Vue OR TypeScript OR JavaScript OR Azure) AND (developer OR engineer OR programista)` | Poland | Remote |
+| Job preferences: 9 developer titles (Full Stack, .NET, Python, Frontend, Backend, Angular, React, Vue.js, TypeScript) | Poland | Remote |
+| "Top job picks for you" recommendations | — | — |
+
+LinkedIn ignores the employment-type filter in saved alerts, so most alert results are
+full-time; part-time/B2B detection is the agent's job.
 
 Each source must be fetched in a way compatible with its terms of service.

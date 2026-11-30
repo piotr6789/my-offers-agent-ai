@@ -39,9 +39,9 @@ Profile
 Critical criteria
 - Accepted contract types (B2B, mandate, project contract, freelance).
 - Hours per week min/max.
-- Work mode: remote (Poland) and hybrid in Poznań confirmed. Still open: is on-site or
-  hybrid in other cities a hard reject? Foreign offers allowed with label (only from
-  Polish sources).
+- Work mode: remote (Poland) and hybrid in Poznań (−15) confirmed; hybrid elsewhere is
+  filtered out. Still open: on-site work (Poznań or elsewhere) — reject or pass tagged?
+  Foreign offers allowed with label and −15 (only from Polish sources).
 - Minimum rate (amount, currency, hourly/monthly, net B2B).
 - Accepted time zones / working hours.
 - Excluded industries and company types.

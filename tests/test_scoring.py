@@ -92,8 +92,10 @@ def test_vetoed_onsite_offer_is_labelled_and_penalized():
     "workload, hours, expected_reject",
     [
         ("unspecified", 20, False),  # "0,5 FTE" read as 20 h → part time despite label
-        ("full_time", 30, False),  # exactly 3/4 FTE
-        ("part_time", 32, True),  # 0.8 FTE is more than 3/4
+        ("full_time", 30, False),
+        ("part_time", 32, False),  # 0.8 FTE is below full time
+        ("part_time", 36, False),  # 0.9 FTE
+        ("part_time", 40, True),  # 1 FTE
         ("full_time_negotiable", 40, False),
         ("part_time", None, False),
     ],

@@ -203,10 +203,11 @@ def run(conn: sqlite3.Connection, tg: TelegramClient) -> None:
     def notify(text: str, silent: bool) -> None:
         tg.send_message(text, silent=silent)
 
+    # The poller cannot report its own death; the bot checks its heartbeat.
+    watchdog = health.Watchdog()
     while True:
         try:
-            # The poller cannot report its own death; the bot checks its heartbeat.
-            health.watchdog(conn, notify)
+            watchdog.tick(conn, notify)
         except Exception:
             log.exception("watchdog failed")
         try:

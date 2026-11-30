@@ -156,7 +156,7 @@ Open alerts are kept in `kv` as `alert:<key>`.
 | `source_fail:<name>` | 3 failed polls in a row: discovery error, page layout change (exception), empty listing, or every new offer fetch failing | poller, after each cycle |
 | `source_stale:<name>` | No new offer URL for 12 h (justjoin), 24 h (nofluffjobs), 72 h (others) — a silent parser break | poller |
 | `cycle` | 3 poll cycles in a row ended with an unexpected exception | poller |
-| `watchdog` | No finished cycle for max(3 × interval, 45 min) — process dead or stuck | **bot** process (a dead poller cannot report itself) |
+| `watchdog` | No finished cycle for max(3 × interval, 45 min) — process dead or stuck | **bot** process (a dead poller cannot report itself); no alert during a grace period after the bot starts or the machine wakes up (decision 43) |
 | `llm_blocked` | Claude API refuses calls: no credits, bad key, no permission. Scoring stops, offers wait (decision 41) | poller |
 | `llm_errors` | Transient API errors with no successful scoring for 3 cycles | poller |
 | daily cap | `MAX_LLM_CALLS_PER_DAY` reached (once per UTC day) | poller |

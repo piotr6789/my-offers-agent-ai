@@ -110,22 +110,60 @@ def test_repeated_cycle_crashes_alert(conn):
     assert "znów przechodzą" in inbox.texts[-1]
 
 
-def test_watchdog(conn):
+def run_bot(dog, conn, inbox, start, minutes):
+    """Tick the watchdog every minute like the bot's long-poll loop does."""
+    for m in range(minutes + 1):
+        dog.tick(conn, inbox, now=start + timedelta(minutes=m))
+
+
+def test_watchdog_alerts_when_poller_stops_and_resolves(conn):
     inbox = Inbox()
-    health.watchdog(conn, inbox)  # poller never ran: nothing to report
+    start = datetime.now(UTC)
+    dog = health.Watchdog(now=start)
+    run_bot(dog, conn, inbox, start, 60)  # poller never ran: nothing to report
     assert inbox.messages == []
 
     health.cycle_finished(conn, None, 15)
-    now = datetime.now(UTC)
-    health.watchdog(conn, inbox, now=now + timedelta(minutes=30))
+    t0 = datetime.now(UTC)
+    run_bot(dog, conn, inbox, t0, 44)
     assert inbox.messages == []
-    health.watchdog(conn, inbox, now=now + timedelta(minutes=50))
-    health.watchdog(conn, inbox, now=now + timedelta(minutes=70))
-    assert len(inbox.messages) == 1 and "od 50 min" in inbox.texts[0]
+    run_bot(dog, conn, inbox, t0 + timedelta(minutes=45), 30)
+    assert len(inbox.messages) == 1 and "Agent nie skończył cyklu od 4" in inbox.texts[0]
 
     health.cycle_finished(conn, None, 15)
-    health.watchdog(conn, inbox)
+    dog.tick(conn, inbox, now=datetime.now(UTC) + timedelta(minutes=1))
     assert inbox.texts[-1] == "✅ Agent znów działa."
+
+
+def test_watchdog_grace_after_start_and_wake_up(conn):
+    inbox = Inbox()
+    health.cycle_finished(conn, None, 15)
+    old = (datetime.now(UTC) - timedelta(hours=10)).isoformat()
+    db.kv_set(conn, health.LAST_CYCLE_KEY, old)  # e.g. the PC was off overnight
+    start = datetime.now(UTC)
+    dog = health.Watchdog(now=start)
+
+    run_bot(dog, conn, inbox, start, 40)  # bot just started: poller gets time
+    assert inbox.messages == []
+
+    # The machine sleeps for 3 hours, then wakes up: grace period starts again.
+    wake = start + timedelta(minutes=40, hours=3)
+    run_bot(dog, conn, inbox, wake, 40)
+    assert inbox.messages == []
+    caught_up = wake + timedelta(minutes=30)  # poller finishes a cycle in time
+    db.kv_set(conn, health.LAST_CYCLE_KEY, caught_up.isoformat())
+    run_bot(dog, conn, inbox, wake + timedelta(minutes=41), 30)
+    assert inbox.messages == []
+
+
+def test_watchdog_alerts_after_grace_if_poller_never_recovers(conn):
+    inbox = Inbox()
+    health.cycle_finished(conn, None, 15)
+    db.kv_set(conn, health.LAST_CYCLE_KEY, (datetime.now(UTC) - timedelta(hours=10)).isoformat())
+    start = datetime.now(UTC)
+    dog = health.Watchdog(now=start)
+    run_bot(dog, conn, inbox, start, 46)
+    assert len(inbox.messages) == 1
 
 
 def test_watchdog_limit_follows_interval(conn):

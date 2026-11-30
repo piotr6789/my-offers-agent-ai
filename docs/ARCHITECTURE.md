@@ -173,8 +173,9 @@ Since stage 4, step 3 runs `dedup.find_match` before storing a new offer (see be
 - LLM (Haiku 5.5, $0.10 / $0.50 per 1M tokens): ~3k input + ~500 output tokens per
   offer ≈ $0.00055; 150–250 offers/day reaching the model ≈ **$2–6/month** (max ~$8 with
   the default `MAX_LLM_CALLS_PER_DAY=500`), plus the 10 USD/month limit in Claude Console.
-  Sonnet 5.5 would be ~$15–30/month, Opus 5.5 ~$50–80/month. To be re-measured after the
-  first week from real token counts.
+  Sonnet 5.5 would be ~$15–30/month, Opus 5.5 ~$50–80/month.
+  **Measured 2026-11-30** (11 real offers, Haiku 5.5): ~$0.00037 per offer — most input
+  tokens are cache reads of the instructions + profile — i.e. ≈ $3/month at 250 offers/day.
 - Total with a VPS: ≈ 25–47 PLN/month; without a VPS (own PC): ≈ 8–25 PLN/month.
 - VPS: ~4–5 EUR/month (e.g. Hetzner), only from the deployment stage.
 

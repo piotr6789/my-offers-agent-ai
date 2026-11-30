@@ -229,7 +229,8 @@ def apply_rules(a: Assessment | None, offer: Offer, rates: dict[str, float]) -> 
         (a.pure_devops_or_infra, "czysty DevOps / infrastruktura"),
         (a.stack_fit == "none", "technologie spoza profilu"),
     ]
-    violated = next((reason for hit, reason in rejects if hit), None)
+    # All broken rules, not just the first, so reviews show the full picture.
+    violated = "; ".join(reason for hit, reason in rejects if hit)
     if violated:
         if not (a.worth_showing_anyway and a.fit_score >= EXCEPTION_MIN_FIT):
             v.reject_reason = violated

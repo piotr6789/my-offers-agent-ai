@@ -9,7 +9,7 @@ Estimated total: 40–60 hours, working MVP after stage 2.
 | 2 | MVP: direct sources (justjoin.it, nofluffjobs.com, solid.jobs) → DB → Telegram | ✅ done |
 | 3 | Status buttons (Applied / Skip + reason / Save), application memory | ✅ done |
 | 4 | Deduplication (URL, key, fuzzy), sightings, reposts | ✅ done |
-| 5 | LLM scoring and part-time/B2B classification | ✅ code done — ⏳ live API check after the owner buys credits |
+| 5 | LLM scoring and part-time/B2B classification | ✅ done — verified live 2026-11-30 |
 | 6 | Email-alert sources (LinkedIn, theprotocol, pracuj, bulldogjob, useme, indeed) via Gmail/IMAP, watchlist | ⬜ |
 | 7 | 24/7 on VPS, health monitoring, failure alerts | ⬜ |
 | 8 | Weekly source ranking, feedback loop, later dashboard & analytics | ⬜ |
@@ -25,8 +25,7 @@ rate/contract data, ToS-compatible access, effort); owner picks MVP source.
 - ✅ Python 3.12, WSL2 and Docker Desktop installed; repo moved out of OneDrive to
   `C:\projekty\my-offers-agent-ai`.
 - ✅ Candidate profile (`profile/profile.md`, local only) and criteria (stage 5).
-- ⬜ Anthropic Console account + API key: owner buys credits at the end of stage 5;
-  then run one live scoring check on real offers.
+- ✅ Anthropic API key in `.env`, 5 USD credits, auto-reload off; live scoring check done.
 - ⬜ Before production (stage 7): revoke the Telegram token (it was pasted in chat).
 
 ## Open questions for the owner

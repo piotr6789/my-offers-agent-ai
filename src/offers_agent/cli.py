@@ -1,11 +1,21 @@
 """Command line entry point: `offers-agent <command>`."""
 
 import argparse
+import logging
 import sys
+import time
+
+import httpx
 
 from offers_agent import db
 from offers_agent.config import ConfigError, load_settings
+from offers_agent.http import PoliteClient
+from offers_agent.notify.format import format_offer
 from offers_agent.notify.telegram import TelegramClient, TelegramError
+from offers_agent.pipeline import deliver_pending, poll_source
+from offers_agent.sources import ALL_SOURCES
+
+log = logging.getLogger("offers_agent")
 
 
 def cmd_init_db(args: argparse.Namespace) -> int:
@@ -31,7 +41,64 @@ def cmd_check_telegram(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_cycle(conn, sources, telegram: TelegramClient | None) -> None:
+    for source in sources:
+        try:
+            stats = poll_source(conn, source)
+        except httpx.HTTPError as exc:
+            log.error("%s: discovery failed: %s", source.name, exc)
+            db.record_poll(conn, source.name, error=str(exc))
+            continue
+        log.info("%s", stats)
+    if telegram is None:
+        return
+    # No scoring yet, so nothing reaches the 80+ threshold: every message is silent.
+    try:
+        sent = deliver_pending(
+            conn, lambda offer: telegram.send_message(format_offer(offer), silent=True)
+        )
+    except TelegramError as exc:
+        # Undelivered offers stay pending and are retried next cycle.
+        log.error("Telegram delivery failed: %s", exc)
+        return
+    log.info("delivered %d offer(s) to Telegram", sent)
+
+
+def cmd_poll(args: argparse.Namespace) -> int:
+    settings = load_settings()
+    telegram = None
+    if not args.no_notify:
+        settings.require("telegram_bot_token", "telegram_chat_id")
+        telegram = TelegramClient(settings.telegram_bot_token, settings.telegram_chat_id)
+    names = args.source or list(ALL_SOURCES)
+    client = PoliteClient(delay=args.delay)
+    sources = [ALL_SOURCES[name](client) for name in names]
+    conn = db.connect(settings.db_path)
+    try:
+        while True:
+            if not args.loop:
+                _run_cycle(conn, sources, telegram)
+                return 0
+            try:
+                _run_cycle(conn, sources, telegram)
+            except Exception:
+                # A 24/7 loop must survive unexpected errors; next cycle starts fresh.
+                log.exception("cycle failed")
+            log.info("next cycle in %d min", args.interval)
+            time.sleep(args.interval * 60)
+    finally:
+        conn.close()
+        client.close()
+        if telegram:
+            telegram.close()
+
+
 def main(argv: list[str] | None = None) -> int:
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+    )
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+
     parser = argparse.ArgumentParser(prog="offers-agent")
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -40,6 +107,16 @@ def main(argv: list[str] | None = None) -> int:
     tg = sub.add_parser("check-telegram", help="send a test message to the owner")
     tg.add_argument("--silent", action="store_true", help="send without sound")
     tg.set_defaults(func=cmd_check_telegram)
+
+    poll = sub.add_parser("poll", help="fetch new offers and deliver them to Telegram")
+    poll.add_argument(
+        "--source", action="append", choices=sorted(ALL_SOURCES), help="limit to a source"
+    )
+    poll.add_argument("--no-notify", action="store_true", help="store only, send nothing")
+    poll.add_argument("--loop", action="store_true", help="repeat forever")
+    poll.add_argument("--interval", type=int, default=15, help="minutes between cycles")
+    poll.add_argument("--delay", type=float, default=1.0, help="seconds between requests")
+    poll.set_defaults(func=cmd_poll)
 
     args = parser.parse_args(argv)
     try:

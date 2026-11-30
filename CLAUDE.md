@@ -10,8 +10,9 @@ clearly violate critical criteria, scores the rest with an LLM (informational on
 pushes them to Telegram in the order they were found. The owner decides and applies
 manually; the agent only records the status the owner reports via Telegram buttons.
 
-Status: **stage 1 (foundation) done** — package, SQLite schema, Telegram client, CLI,
-Docker. No sources or scheduler yet. See `docs/ROADMAP.md`.
+Status: **stage 2 (MVP) done** — direct sources justjoin.it, nofluffjobs.com, solid.jobs
+are polled, stored, pre-filtered by stack keywords and delivered to Telegram (all silent,
+no scoring yet). See `docs/ROADMAP.md`.
 
 ## Commands
 
@@ -20,8 +21,14 @@ Docker. No sources or scheduler yet. See `docs/ROADMAP.md`.
 .\.venv\Scripts\python -m pytest -q                 # tests
 .\.venv\Scripts\offers-agent init-db                # create data/offers.db
 .\.venv\Scripts\offers-agent check-telegram --silent
-docker compose build; docker compose run --rm agent check-telegram --silent
+.\.venv\Scripts\offers-agent poll --no-notify        # one cycle, store only
+.\.venv\Scripts\offers-agent poll --source justjoin  # one cycle for one source, with Telegram
+docker compose up -d --build                        # 24/7: poll --loop every 15 min
+docker compose logs -f agent
 ```
+
+The first poll of a source only records currently listed URLs (silent baseline);
+later polls fetch and deliver only URLs not seen before.
 
 ## Code layout
 
@@ -31,7 +38,12 @@ docker compose build; docker compose run --rm agent check-telegram --silent
 | `src/offers_agent/db.py` | SQLite schema (`offers`, `sightings`, `status_events`) and access |
 | `src/offers_agent/config.py` | `Settings` from env / `.env` |
 | `src/offers_agent/notify/telegram.py` | Telegram Bot API client (silent flag, inline buttons) |
-| `src/offers_agent/cli.py` | `offers-agent` entry point |
+| `src/offers_agent/notify/format.py` | Offer → Telegram HTML message |
+| `src/offers_agent/http.py` | `PoliteClient`: honest user agent, delay between requests |
+| `src/offers_agent/sources/` | `Source` interface, JSON-LD + sitemap helpers, one module per site |
+| `src/offers_agent/filters.py` | Recall-first pre-filter (owner's stack keywords) |
+| `src/offers_agent/pipeline.py` | `poll_source` (discover → fetch new → store → filter), `deliver_pending` |
+| `src/offers_agent/cli.py` | `offers-agent` entry point (`init-db`, `check-telegram`, `poll`) |
 
 ## Where to look
 

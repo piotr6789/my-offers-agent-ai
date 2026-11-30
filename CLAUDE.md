@@ -10,8 +10,8 @@ clearly violate critical criteria, scores the rest with an LLM (informational on
 pushes them to Telegram in the order they were found. The owner decides and applies
 manually; the agent only records the status the owner reports via Telegram buttons.
 
-Status: **stages 0–5 and 7 (monitoring) done**; next: 24/7 run on the owner's private PC
-(stage 7b); email alerts (stage 6) postponed until enough alert emails arrive. Direct sources
+Status: **stages 0–5 and 7 done** — running 24/7 in Docker on the owner's private PC since
+2026-11-30 (see `docs/SETUP.md`); next: email alerts (stage 6), VPS later. Direct sources
 justjoin.it, nofluffjobs.com, solid.jobs are polled, deduplicated, pre-filtered, scored by
 Claude (facts extracted by the LLM, decisions made by code rules from the owner's
 criteria) and delivered to Telegram with status buttons, sound for 80+ outside quiet

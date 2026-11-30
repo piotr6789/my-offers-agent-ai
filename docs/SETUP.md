@@ -47,3 +47,26 @@ Alert emails arrive daily, so LinkedIn is a slow, complementary source.
 2. Billing: add card, buy 10 USD credits, **auto-reload off**.
 3. Limits: monthly spend limit 10 USD.
 4. API Keys → Create Key `job-agent` → put in `.env` as `ANTHROPIC_API_KEY`.
+
+## Running 24/7 on the owner's PC (stage 7b)
+
+The PC is a private desktop that stays on. Docker Compose runs two services with
+`restart: unless-stopped`: `agent` (poll every 15 min, Docker healthcheck via
+`offers-agent health`) and `bot` (Telegram buttons, commands, watchdog).
+
+1. Power: sleep and hibernate set to **Never** on AC (checked 2026-11-30, already so).
+   The screen may turn off.
+2. Docker Desktop → Settings → General → **Start Docker Desktop when you sign in** —
+   containers come back with Docker after a reboot.
+3. `%USERPROFILE%\.wslconfig` limits the Docker VM to 3 GB RAM (default was half of
+   16 GB); applies after a reboot or `wsl --shutdown`.
+4. Start / update: `docker compose up -d --build`. Status: `docker compose ps`,
+   `docker compose logs -f agent`, `/status` in the bot.
+5. Before running the agent from `.venv` by hand, stop the containers
+   (`docker compose stop`) — two bots would fight over Telegram updates.
+
+Limits of a PC: Docker Desktop starts only after the owner signs in, so after an
+unattended reboot (e.g. Windows Update) nothing runs until login. Offers published
+meanwhile are not lost — the next cycle fetches every unseen URL (justjoin also via its
+daily sitemap). After a start or wake-up the bot's watchdog waits one full
+`max(3 × interval, 45 min)` before reporting the poller as down.

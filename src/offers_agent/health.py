@@ -174,19 +174,43 @@ def poller_stalled(conn: sqlite3.Connection, now: datetime | None = None) -> tim
     return silent if silent > watchdog_limit(conn) else None
 
 
-def watchdog(conn: sqlite3.Connection, notify: Notify, now: datetime | None = None) -> None:
-    """Run by the bot process: alert when the poller stopped finishing cycles."""
-    silent = poller_stalled(conn, now)
-    minutes = int(silent.total_seconds() // 60) if silent else 0
-    set_alert(
-        conn,
-        notify,
-        "watchdog",
-        silent is not None,
-        f"🛑 Agent nie skończył cyklu od {minutes} min — proces stoi albo się zawiesił.\n"
-        "Sprawdź: <code>docker compose ps</code> / <code>docker compose logs agent</code>.",
-        "✅ Agent znów działa.",
-    )
+# A gap this long between two bot loop iterations means the machine was asleep or the
+# bot itself was stopped.
+RESUME_GAP = timedelta(minutes=5)
+
+
+class Watchdog:
+    """Run by the bot process: alert when the poller stopped finishing cycles.
+
+    After the bot starts or the machine wakes up, the poller gets a full
+    `watchdog_limit` to finish a cycle before anything is reported, so a reboot or
+    sleep does not produce a false "agent is down" alarm.
+    """
+
+    def __init__(self, now: datetime | None = None) -> None:
+        self.awake_since = now or _now()
+        self.last_tick = self.awake_since
+
+    def tick(self, conn: sqlite3.Connection, notify: Notify, now: datetime | None = None) -> None:
+        now = now or _now()
+        if now - self.last_tick > RESUME_GAP:
+            log.info("resumed after %s; watchdog grace period restarts", now - self.last_tick)
+            self.awake_since = now
+        self.last_tick = now
+        in_grace = now - self.awake_since <= watchdog_limit(conn)
+        silent = poller_stalled(conn, now)
+        if in_grace and silent is not None:
+            return  # too early to tell; an already open alert stays open
+        minutes = int(silent.total_seconds() // 60) if silent else 0
+        set_alert(
+            conn,
+            notify,
+            "watchdog",
+            silent is not None,
+            f"🛑 Agent nie skończył cyklu od {minutes} min — proces stoi albo się zawiesił.\n"
+            "Sprawdź: <code>docker compose ps</code> / <code>docker compose logs agent</code>.",
+            "✅ Agent znów działa.",
+        )
 
 
 # --- LLM --------------------------------------------------------------------------

@@ -7,7 +7,7 @@ Estimated total: 40–60 hours, working MVP after stage 2.
 | 0 | Repository, docs, project context | ✅ done |
 | 1 | Foundation: data model, SQLite, project layout, Docker, `.env` | ✅ done |
 | 2 | MVP: direct sources (justjoin.it, nofluffjobs.com, solid.jobs) → DB → Telegram | ✅ done |
-| 3 | Status buttons (Applied / Skip + reason / Save), application memory | ⬜ |
+| 3 | Status buttons (Applied / Skip + reason / Save), application memory | ✅ done |
 | 4 | Deduplication (URL, key, fuzzy), sightings, reposts | ⬜ |
 | 5 | LLM scoring and part-time/B2B classification | ⬜ |
 | 6 | Email-alert sources (LinkedIn, theprotocol, pracuj, bulldogjob, useme, indeed) via Gmail/IMAP, watchlist | ⬜ |

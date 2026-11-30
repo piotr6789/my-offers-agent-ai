@@ -9,16 +9,29 @@ class TelegramError(RuntimeError):
     pass
 
 
+def _keyboard(buttons: list[list[tuple[str, str]]]) -> dict:
+    return {
+        "inline_keyboard": [
+            [{"text": label, "callback_data": data} for label, data in row] for row in buttons
+        ]
+    }
+
+
 class TelegramClient:
     def __init__(self, token: str, chat_id: str, timeout: float = 15.0) -> None:
         self._token = token
         self._chat_id = chat_id
+        self._timeout = timeout
         self._http = httpx.Client(timeout=timeout)
 
-    def _call(self, method: str, payload: dict | None = None) -> dict:
+    @property
+    def chat_id(self) -> str:
+        return self._chat_id
+
+    def _call(self, method: str, payload: dict | None = None, timeout: float | None = None) -> dict:
         url = API_URL.format(token=self._token, method=method)
         try:
-            resp = self._http.post(url, json=payload or {})
+            resp = self._http.post(url, json=payload or {}, timeout=timeout or self._timeout)
         except httpx.HTTPError as exc:
             # Never include the URL: it contains the bot token.
             raise TelegramError(f"{method}: network error ({type(exc).__name__})") from None
@@ -49,13 +62,33 @@ class TelegramClient:
             "link_preview_options": {"is_disabled": True},
         }
         if buttons:
-            payload["reply_markup"] = {
-                "inline_keyboard": [
-                    [{"text": label, "callback_data": data} for label, data in row]
-                    for row in buttons
-                ]
-            }
+            payload["reply_markup"] = _keyboard(buttons)
         return self._call("sendMessage", payload)["message_id"]
+
+    def edit_buttons(self, message_id: int, buttons: list[list[tuple[str, str]]]) -> None:
+        try:
+            self._call(
+                "editMessageReplyMarkup",
+                {
+                    "chat_id": self._chat_id,
+                    "message_id": message_id,
+                    "reply_markup": _keyboard(buttons),
+                },
+            )
+        except TelegramError as exc:
+            # Double taps re-send the same keyboard; Telegram rejects that as an error.
+            if "not modified" not in str(exc):
+                raise
+
+    def answer_callback(self, callback_id: str, text: str = "") -> None:
+        self._call("answerCallbackQuery", {"callback_query_id": callback_id, "text": text})
+
+    def get_updates(self, offset: int | None, wait: int = 30) -> list[dict]:
+        """Long-poll for new updates; returns after `wait` seconds at the latest."""
+        payload = {"timeout": wait, "allowed_updates": ["message", "callback_query"]}
+        if offset is not None:
+            payload["offset"] = offset
+        return self._call("getUpdates", payload, timeout=wait + 10)
 
     def close(self) -> None:
         self._http.close()

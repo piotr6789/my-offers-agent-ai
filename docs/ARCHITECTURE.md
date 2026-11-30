@@ -68,6 +68,24 @@ Implemented so far (stages 1–2): `sources/` (justjoin, nofluffjobs, solidjobs)
 (client + formatting), `db`, plus `pipeline`, `http`, `models`, `config` and `cli`
 (`poll --loop` acts as the scheduler). Still planned: `dedup`, `scoring`, `bot`.
 
+### Telegram bot (stage 3)
+
+Separate process (`offers-agent bot`, compose service `bot`) long-polling `getUpdates`;
+the update offset is stored in `kv` so restarts don't replay taps. Only the owner's chat
+id is served. Callback data is `<action>:<offer_id>[:<reason>]`:
+
+| Action | Effect |
+|---|---|
+| `a` / `v` | status `applied` / `saved` |
+| `s` → `r:<code>` | show skip reasons → status `skipped` with reason (`rate`, `fulltime`, `tech`, `company`, `mode`, `level`, `other`) |
+| `p` / `i` / `x` | after applying: `reply` / `interview` / `rejected` |
+| `u` | undo: return to the previous status (status stack rebuilt from `status_events`, undo events carry reason `undo`) |
+| `b` | back from the reason picker |
+
+The keyboard under a message is replaced after each tap to reflect the current status.
+Commands: `/zapisane`, `/aplikowane`, `/statystyki`, `/pomoc`. SQLite runs in WAL mode
+because poller and bot write concurrently.
+
 ### Polling cycle (stage 2)
 
 1. `discover()` lists offer URLs cheaply (sitemap or listing pages).
@@ -85,6 +103,7 @@ Implemented so far (stages 1–2): `sources/` (justjoin, nofluffjobs, solidjobs)
 - `seen_urls` — every URL a source listed (incl. the silent baseline), per source.
 - `source_state` — baseline time, last poll time and last error per source (input for
   health monitoring later).
+- `kv` — small key/value store (e.g. Telegram update offset).
 - `sightings` — every publication of an offer on a source (`UNIQUE(source, external_id)`);
   multiple sightings per offer = "also seen on".
 - `status_events` — append-only history of status changes with optional reason

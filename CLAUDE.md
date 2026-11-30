@@ -10,9 +10,10 @@ clearly violate critical criteria, scores the rest with an LLM (informational on
 pushes them to Telegram in the order they were found. The owner decides and applies
 manually; the agent only records the status the owner reports via Telegram buttons.
 
-Status: **stage 2 (MVP) done** — direct sources justjoin.it, nofluffjobs.com, solid.jobs
-are polled, stored, pre-filtered by stack keywords and delivered to Telegram (all silent,
-no scoring yet). See `docs/ROADMAP.md`.
+Status: **stage 3 done** — direct sources justjoin.it, nofluffjobs.com, solid.jobs are
+polled, stored, pre-filtered by stack keywords and delivered to Telegram with status
+buttons handled by a separate bot process (all silent, no scoring yet).
+See `docs/ROADMAP.md`.
 
 ## Commands
 
@@ -23,7 +24,8 @@ no scoring yet). See `docs/ROADMAP.md`.
 .\.venv\Scripts\offers-agent check-telegram --silent
 .\.venv\Scripts\offers-agent poll --no-notify        # one cycle, store only
 .\.venv\Scripts\offers-agent poll --source justjoin  # one cycle for one source, with Telegram
-docker compose up -d --build                        # 24/7: poll --loop every 15 min
+.\.venv\Scripts\offers-agent bot                     # handle Telegram buttons/commands
+docker compose up -d --build                        # 24/7: services agent (poll) + bot
 docker compose logs -f agent
 ```
 
@@ -43,7 +45,8 @@ later polls fetch and deliver only URLs not seen before.
 | `src/offers_agent/sources/` | `Source` interface, JSON-LD + sitemap helpers, one module per site |
 | `src/offers_agent/filters.py` | Recall-first pre-filter (owner's stack keywords) |
 | `src/offers_agent/pipeline.py` | `poll_source` (discover → fetch new → store → filter), `deliver_pending` |
-| `src/offers_agent/cli.py` | `offers-agent` entry point (`init-db`, `check-telegram`, `poll`) |
+| `src/offers_agent/bot.py` | Status buttons, skip reasons, undo, `/zapisane` `/aplikowane` `/statystyki` |
+| `src/offers_agent/cli.py` | `offers-agent` entry point (`init-db`, `check-telegram`, `poll`, `bot`) |
 
 ## Where to look
 

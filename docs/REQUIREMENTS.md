@@ -29,6 +29,14 @@ owner did with it.
 - **Quiet hours 23:00–08:30**: everything silent; 80+ sound notifications deferred to
   08:30 (proposed, awaiting confirmation).
 - **Reposts** are flagged ("you already saw / skipped this") and still delivered.
+- **Foreign offers** are in scope (changed 2026-11-30). An offer is *foreign* when its
+  location or hiring entity is outside Poland — including remote offers published for
+  "European Union", "EMEA", "Europe" or "Worldwide". Foreign offers:
+  - are delivered like any other offer (same discovery order, never hidden),
+  - always carry a visible **🌍 Zagraniczna** label in the Telegram message,
+  - get a **weaker score**: a configurable penalty subtracted from the LLM score
+    (proposed default −15, floor 0), so they reach the 80+ sound threshold less often.
+  Unclear location → treat as domestic, tag as uncertain.
 - Status changes are always confirmed by the owner.
 
 ## Offer status lifecycle
@@ -59,6 +67,7 @@ company, other. Reasons feed scoring calibration.
 | 15 | Quiet hours 23:00–08:30 | ✅ | |
 | 16 | Web dashboard (kanban, stats, filters) | ✅ later | Telegram is enough for MVP |
 | 17 | Market analytics (tech & rates in part-time B2B) | ✅ later | |
+| 18 | Foreign offers with 🌍 label and score penalty | ✅ | See behavioural rules |
 
 ## Volume risk
 

@@ -17,13 +17,20 @@ Estimated total: 40–60 hours, working MVP after stage 2.
 Parallel task: **source discovery** — research and rate candidate sources (offer volume,
 rate/contract data, ToS-compatible access, effort); owner picks MVP source.
 
+## Setup progress
+
+- ✅ Telegram bot `@piotr_offers_bot` works; token and chat id in local `.env`.
+- ✅ Dedicated Gmail created and set as the LinkedIn email.
+- ✅ LinkedIn alerts configured (see `ARCHITECTURE.md`).
+- ✅ Python 3.12 installed.
+- ⬜ Anthropic Console account + API key.
+- ⬜ Before production (stage 7): revoke the Telegram token (it was pasted in chat).
+
 ## Open questions for the owner
 
 Setup
-- Which setup steps are done (Telegram bot, Gmail, LinkedIn alerts, Anthropic Console)?
-- LinkedIn account email: private or employer-related?
 - SQLite OK? Bot language Polish?
-- Installed: Python, Git (yes), VS Code, Docker Desktop?
+- Installed: VS Code, Docker Desktop?
 - Is this Windows PC also used for work for the current employer?
 
 Profile
@@ -32,7 +39,7 @@ Profile
 Critical criteria
 - Accepted contract types (B2B, mandate, project contract, freelance).
 - Hours per week min/max.
-- Work mode and allowed countries/cities.
+- Work mode (remote confirmed; hybrid in Poznań?). Foreign offers allowed with label.
 - Minimum rate (amount, currency, hourly/monthly, net B2B).
 - Accepted time zones / working hours.
 - Excluded industries and company types.

@@ -65,6 +65,25 @@ class TelegramClient:
             payload["reply_markup"] = _keyboard(buttons)
         return self._call("sendMessage", payload)["message_id"]
 
+    def edit_text(
+        self, message_id: int, text: str, buttons: list[list[tuple[str, str]]] | None = None
+    ) -> None:
+        """Replace a message's text; buttons must be passed again or they disappear."""
+        payload: dict = {
+            "chat_id": self._chat_id,
+            "message_id": message_id,
+            "text": text,
+            "parse_mode": "HTML",
+            "link_preview_options": {"is_disabled": True},
+        }
+        if buttons:
+            payload["reply_markup"] = _keyboard(buttons)
+        try:
+            self._call("editMessageText", payload)
+        except TelegramError as exc:
+            if "not modified" not in str(exc):
+                raise
+
     def edit_buttons(self, message_id: int, buttons: list[list[tuple[str, str]]]) -> None:
         try:
             self._call(

@@ -13,7 +13,7 @@ from offers_agent.http import PoliteClient
 from offers_agent.models import OfferStatus
 from offers_agent.notify.format import format_offer
 from offers_agent.notify.telegram import TelegramClient, TelegramError
-from offers_agent.pipeline import deliver_pending, poll_source
+from offers_agent.pipeline import deliver_pending, poll_source, refresh_messages
 from offers_agent.sources import ALL_SOURCES
 
 log = logging.getLogger("offers_agent")
@@ -56,16 +56,27 @@ def _run_cycle(conn, sources, telegram: TelegramClient | None) -> None:
     # No scoring yet, so nothing reaches the 80+ threshold: every message is silent.
     def send(offer_id: int, offer) -> int:
         return telegram.send_message(
-            format_offer(offer), silent=True, buttons=bot.keyboard_for(offer_id, OfferStatus.SHOWN)
+            format_offer(offer, db.offer_extras(conn, offer_id)),
+            silent=True,
+            buttons=bot.keyboard_for(offer_id, OfferStatus.SHOWN),
+        )
+
+    def edit(offer_id: int, message_id: int, offer) -> None:
+        status, reason = bot.effective_statuses(conn, offer_id)[-1]
+        telegram.edit_text(
+            message_id,
+            format_offer(offer, db.offer_extras(conn, offer_id)),
+            buttons=bot.keyboard_for(offer_id, status, reason),
         )
 
     try:
         sent = deliver_pending(conn, send)
+        refreshed = refresh_messages(conn, edit)
     except TelegramError as exc:
         # Undelivered offers stay pending and are retried next cycle.
         log.error("Telegram delivery failed: %s", exc)
         return
-    log.info("delivered %d offer(s) to Telegram", sent)
+    log.info("delivered %d offer(s), refreshed %d message(s)", sent, refreshed)
 
 
 def cmd_poll(args: argparse.Namespace) -> int:

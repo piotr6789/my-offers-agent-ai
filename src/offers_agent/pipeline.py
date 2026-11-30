@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 import httpx
 
-from offers_agent import db
+from offers_agent import db, dedup
 from offers_agent.filters import reject_reason
 from offers_agent.models import Offer
 from offers_agent.sources import Source
@@ -26,12 +26,20 @@ class PollStats:
     baselined: int = 0
     fetched: int = 0
     stored: int = 0
+    duplicates: int = 0
     filtered: int = 0
     failed: int = 0
 
 
+def backfill_keys(conn: sqlite3.Connection) -> None:
+    """Compute dedup keys for offers stored before deduplication existed."""
+    for row in db.offers_missing_keys(conn):
+        db.set_keys(conn, row["id"], dedup.company_key(row["company"]), dedup.title_key(row["title"]))
+
+
 def poll_source(conn: sqlite3.Connection, source: Source) -> PollStats:
     stats = PollStats(source.name)
+    backfill_keys(conn)
     urls = list(dict.fromkeys(source.discover()))  # sitemaps may repeat URLs
     stats.listed = len(urls)
 
@@ -54,11 +62,21 @@ def poll_source(conn: sqlite3.Connection, source: Source) -> PollStats:
             continue
         stats.fetched += 1
         db.mark_seen(conn, source.name, [url])
-        if offer is None:
+        if offer is None or db.find_offer_id(conn, offer.source, offer.external_id):
             continue
-        offer_id, created = db.add_offer(conn, offer)
-        if not created:
+        match = dedup.find_match(conn, offer)
+        if match and match.kind == "duplicate":
+            db.add_sighting(conn, match.offer_id, offer)
+            stats.duplicates += 1
             continue
+        offer_id, _ = db.add_offer(
+            conn,
+            offer,
+            company_key=dedup.company_key(offer.company),
+            title_key=dedup.title_key(offer.title),
+            possible_duplicate_of=match.offer_id if match and match.kind == "possible" else None,
+            repost_of=match.offer_id if match and match.kind == "repost" else None,
+        )
         stats.stored += 1
         reason = reject_reason(offer)
         if reason:
@@ -78,5 +96,21 @@ def deliver_pending(conn: sqlite3.Connection, send: Callable[[int, Offer], int])
     for offer_id, offer in db.pending_notifications(conn):
         message_id = send(offer_id, offer)
         db.mark_notified(conn, offer_id, message_id)
+        db.clear_refresh(conn, offer_id)
         sent += 1
     return sent
+
+
+def refresh_messages(
+    conn: sqlite3.Connection, edit: Callable[[int, int, Offer], None]
+) -> int:
+    """Re-render delivered messages whose offer gained new sightings.
+
+    `edit(offer_id, message_id, offer)` replaces the message text in Telegram.
+    """
+    refreshed = 0
+    for offer_id, message_id, offer in db.offers_to_refresh(conn):
+        edit(offer_id, message_id, offer)
+        db.clear_refresh(conn, offer_id)
+        refreshed += 1
+    return refreshed

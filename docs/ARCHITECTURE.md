@@ -39,15 +39,27 @@ floor 0 — and keeps both raw and final scores for later calibration. `notify` 
 Hybrid outside Poznań is rejected by `filters` only when the LLM is confident about it;
 otherwise the offer passes tagged "uncertain".
 
-## Deduplication (cheapest first)
+## Deduplication (stage 4, `dedup.py`, no LLM)
 
-1. Canonical URL (strip tracking params).
-2. Key: normalized company + normalized title + work mode/location.
-3. Fuzzy: embeddings similarity or a short LLM check for borderline cases.
+1. Same source + external id → already known, skipped (`sightings` unique key).
+2. Normalized keys stored per offer: `company_key` (lowercase, ASCII, legal forms such as
+   "Sp. z o.o.", "S.A.", "Polska" removed) and `title_key` (ASCII, `.NET`→`dotnet`,
+   `C#`→`csharp`, gender markers like "(k/m)" and work-mode words removed).
+3. Candidates = offers of the same `company_key` seen in the last 365 days. Score =
+   Jaccard similarity of title word sets after synonyms (engineer/programista/dev →
+   developer, regular/medior → mid); different explicit seniority levels score 0.
+4. Decision:
+   - score ≥ 0.9 and last seen ≤ 30 days ago → **duplicate**: attached as a new sighting,
+     no new message; the original message is re-rendered with "👀 Także na: …".
+   - score ≥ 0.9 and last seen > 30 days ago → **repost**: new offer with `repost_of`,
+     delivered with "🔁 Repost — widziana <date>, status: … (reason)".
+   - 0.7 ≤ score < 0.9 → **possible duplicate**: new offer with `possible_duplicate_of`,
+     delivered with "⚠️ Możliwy duplikat: <link>" (never hidden).
+5. Not covered: the same client offer posted by different agencies (different company
+   names). An LLM check for borderline cases can be added in stage 5.
 
-A duplicate is not discarded — it is attached as a new *sighting* ("also seen on ...");
-sightings feed source ranking. Reposts (same offer returning after ~30 days) are detected
-and flagged.
+Live check 2026-11-30: 40 nofluffjobs offers vs. justjoin.it candidates → 7 correct
+duplicates, 0 false merges.
 
 ## Planned modules (Python)
 
@@ -66,7 +78,8 @@ and flagged.
 Implemented so far (stages 1–2): `sources/` (justjoin, nofluffjobs, solidjobs),
 `normalize` (inside `sources/jsonld.py`), `filters` (stack keywords only), `notify`
 (client + formatting), `db`, plus `pipeline`, `http`, `models`, `config` and `cli`
-(`poll --loop` acts as the scheduler). Still planned: `dedup`, `scoring`, `bot`.
+(`poll --loop` acts as the scheduler), `bot` (stage 3) and `dedup` (stage 4).
+Still planned: `scoring`.
 
 ### Telegram bot (stage 3)
 
@@ -94,12 +107,18 @@ because poller and bot write concurrently.
    JSON-LD → `Offer` → `offers` + `sightings`. Fetch errors leave the URL unseen for retry.
 4. `filters.reject_reason` sets `offers.filter_reason` (kept for later calibration).
 5. `deliver_pending` sends every unfiltered, undelivered offer in id (discovery) order and
-   sets status `shown`. Telegram failures leave offers pending for the next cycle.
+   sets status `shown`; `refresh_messages` then edits messages of offers that gained new
+   sightings (text + current status keyboard). Telegram failures leave work pending for
+   the next cycle.
+
+Since stage 4, step 3 runs `dedup.find_match` before storing a new offer (see below).
 
 ## Data model (SQLite)
 
 - `offers` — one row per unique offer; normalized fields, `is_foreign`, current `status`,
-  `filter_reason` (why it was not delivered), `notified_at` / `message_id`.
+  `filter_reason` (why it was not delivered), `notified_at` / `message_id`, dedup keys
+  (`company_key`, `title_key`), `possible_duplicate_of`, `repost_of`, `needs_refresh`
+  (message must be re-rendered after a new sighting).
 - `seen_urls` — every URL a source listed (incl. the silent baseline), per source.
 - `source_state` — baseline time, last poll time and last error per source (input for
   health monitoring later).

@@ -35,15 +35,21 @@ endpoints disallowed in robots.txt (e.g. `/api/`). Sites that block plain HTTP g
   up to 100 newest per category), solid.jobs — implemented in `src/offers_agent/sources/`
   and verified live on 2026-11-30 (10 800 / 244 / 3 825 offers listed).
 - Notes from live checks: justjoin's sitemap repeats some URLs (deduplicated), is not
-  ordered, and contains offers posted the same day; its JSON-LD can list both B2B and UoP
-  (`["full_time", "b2b"]`) — only the first salary is kept for now.
+  ordered; its JSON-LD can list both B2B and UoP (`["full_time", "b2b"]`) — only the
+  first salary is kept for now.
+- **justjoin sitemap is regenerated once a day (~04:00 UTC)** (`Last-Modified` header;
+  no new URLs during the day). Fix: every cycle also reads the public listing
+  `/job-offers/all-locations?orderBy=DESC&sortBy=published`, whose HTML embeds the 50
+  newest offer slugs (16 of them were missing from the sitemap at 12:05 UTC). The
+  sitemap part is fetched with `If-None-Match` and only re-downloaded when its ETag
+  changes (verified: 304 Not Modified).
 
 ## Recommended approach per source
 
 ### justjoin.it (MVP)
-1. Poll `https://justjoin.it/sitemaps/active-jobs/part0.xml` (~2.5 MB). Use conditional
-   requests (`If-Modified-Since`/`ETag`) and a 15–30 min interval to keep traffic low.
-2. Diff URLs against `sightings` → only new offers.
+1. Every cycle: newest-offers listing (50 slugs, near real time) + sitemap part
+   `active-jobs/part0.xml` (~2.5 MB, conditional GET, changes daily).
+2. Diff URLs against `seen_urls` → only new offers.
 3. Fetch each new offer page, parse the `JobPosting` JSON-LD.
    Example fields: `employmentType: ["FULL_TIME"]`, `baseSalary {currency, unitText:
    MONTH, minValue, maxValue}`, `jobLocation.address`, `applicantLocationRequirements`.

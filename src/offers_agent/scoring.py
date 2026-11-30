@@ -27,7 +27,7 @@ FOREIGN_PENALTY = 15
 HYBRID_PENALTY = 15
 ENGLISH_C1_PENALTY = 15
 MAX_OFFICE_DAYS_PER_MONTH = 2
-MAX_HOURS_PER_WEEK = 30  # 3/4 of a 40 h full-time job
+FULL_TIME_HOURS_PER_WEEK = 40  # anything below a 40 h full-time job counts as part time
 # A rule-rejected offer is still delivered when the model flags it as worth showing
 # and its fit score is at least this high.
 EXCEPTION_MIN_FIT = 70
@@ -119,8 +119,9 @@ Scoring (fit_score, 0-100) - how attractive the offer is for this candidate:
 
 The candidate's criteria (code rejects offers that clearly break them):
 - B2B contract only (freelance invoiced as B2B is fine).
-- At most 3/4 of full time; full time is fine only if fewer hours are explicitly possible.
-  Offers that do not state the workload are treated as full time.
+- Anything below full time (e.g. 0.5, 0.75, 0.8, 0.9 FTE); full time is fine only if
+  fewer hours are explicitly possible. Offers that do not state the workload are treated
+  as full time.
 
 Reading the workload - it is rarely written as "part-time"; recognise any form, in Polish
 or English, and fill workload, hours_per_week and workload_evidence:
@@ -220,12 +221,12 @@ def _rate_range(a: Assessment, offer: Offer, rates: dict[str, float]):
 def effective_workload(a: Assessment) -> str:
     """The model's workload label, overridden by the hours it read when they are known.
 
-    Hours decide: up to 3/4 FTE is part time even if the model labelled it otherwise,
-    and more than that is full time unless the offer explicitly allows fewer hours.
+    Hours decide: anything below 40 h/week is part time even if the model labelled it
+    otherwise; 40 h or more is full time unless the offer explicitly allows fewer hours.
     """
     if a.hours_per_week is None:
         return a.workload
-    if a.hours_per_week <= MAX_HOURS_PER_WEEK:
+    if a.hours_per_week < FULL_TIME_HOURS_PER_WEEK:
         return "part_time"
     return "full_time_negotiable" if a.workload == "full_time_negotiable" else "full_time"
 

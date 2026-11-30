@@ -32,7 +32,9 @@ See `docs/ROADMAP.md`.
 .\.venv\Scripts\offers-agent poll --source justjoin  # one cycle for one source, with Telegram
 .\.venv\Scripts\offers-agent bot                     # handle Telegram buttons/commands
 .\.venv\Scripts\offers-agent health --report         # status report; exit 1 if poller stalled
-docker compose up -d --build                        # 24/7: services agent (poll) + bot
+# Production runs in Docker and is redeployed automatically on every push to main
+# (self-hosted runner, .github/workflows/deploy.yml). Manual access needs AGENT_HOME:
+$env:AGENT_HOME="C:/projekty/my-offers-agent-prod"; docker compose ps
 docker compose logs -f agent
 ```
 
@@ -92,6 +94,10 @@ answered, update the relevant doc in the same PR as the change.
 
 - `main` is protected by convention: all work goes through a feature branch + PR,
   which Claude creates, merges (squash is not used — merge commit) and pushes.
+- **Merging to `main` deploys to production** (the owner's PC) via the Deploy workflow:
+  only merge what passed tests; check the run with `gh run list --workflow Deploy`.
+- Never put runtime state in the repo: production `.env`, database and profile live in
+  `AGENT_HOME` (`C:\projekty\my-offers-agent-prod`).
 - Branch names: `feat/...`, `fix/...`, `docs/...`, `chore/...`, `refactor/...`.
 - Commits: English, imperative title (≤ 72 chars) + body explaining exactly what the
   change brings and why. **No `Co-Authored-By` trailer.**

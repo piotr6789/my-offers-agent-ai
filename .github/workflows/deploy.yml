@@ -1,0 +1,63 @@
+# Deploys main to the owner's PC: every merged PR (push to main) runs the tests and,
+# if they pass, rebuilds and restarts the Docker containers.
+#
+# Runs on a self-hosted runner installed on that PC (label `offers-agent`); it connects
+# out to GitHub, so no port is opened. The production folder (.env, data/, profile/)
+# comes from the repository variable AGENT_HOME. See docs/SETUP.md.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Never run two deployments at once; a newer push waits for the current one.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, windows, offers-agent]
+    timeout-minutes: 30
+    env:
+      AGENT_HOME: ${{ vars.AGENT_HOME }}
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check production folder
+        run: |
+          if (-not $env:AGENT_HOME) { throw "Repository variable AGENT_HOME is not set" }
+          foreach ($p in ".env", "data", "profile\profile.md") {
+            if (-not (Test-Path (Join-Path $env:AGENT_HOME $p))) { throw "Missing $p in $env:AGENT_HOME" }
+          }
+
+      - name: Run tests
+        run: |
+          py -3.12 -m venv .venv
+          .\.venv\Scripts\python -m pip install --quiet --disable-pip-version-check -e ".[dev]"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\.venv\Scripts\python -m pytest -q
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build and restart containers
+        run: |
+          # Docker writes progress to stderr; only the exit code matters.
+          $ErrorActionPreference = "Continue"
+          docker compose up -d --build --remove-orphans 2>&1 | Write-Host
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify containers are running
+        run: |
+          Start-Sleep -Seconds 20
+          $running = docker compose ps --status running --services
+          Write-Host "Running: $($running -join ', ')"
+          foreach ($service in "agent", "bot") {
+            if ($running -notcontains $service) {
+              docker compose logs --tail 50 $service 2>&1 | Write-Host
+              throw "Service $service is not running"
+            }
+          }

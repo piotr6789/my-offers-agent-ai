@@ -60,10 +60,28 @@ The PC is a private desktop that stays on. Docker Compose runs two services with
    containers come back with Docker after a reboot.
 3. `%USERPROFILE%\.wslconfig` limits the Docker VM to 3 GB RAM (default was half of
    16 GB); applies after a reboot or `wsl --shutdown`.
-4. Start / update: `docker compose up -d --build`. Status: `docker compose ps`,
-   `docker compose logs -f agent`, `/status` in the bot.
-5. Before running the agent from `.venv` by hand, stop the containers
-   (`docker compose stop`) — two bots would fight over Telegram updates.
+4. **Production folder** `C:\projekty\my-offers-agent-prod` (outside git) holds the
+   runtime state: `.env`, `data/offers.db`, `profile/profile.md`. Edit `.env` / the
+   profile **there** for the running agent (the copies in the dev checkout are for
+   local runs only). The path is the repository variable `AGENT_HOME`.
+5. **Automatic deployment:** every push to `main` (merged PR) runs
+   `.github/workflows/deploy.yml` on a self-hosted GitHub Actions runner on this PC:
+   tests → `docker compose up -d --build` → check both containers run. Results in the
+   repo's *Actions* tab; GitHub e-mails the owner when a run fails. Manual redeploy:
+   *Actions → Deploy → Run workflow*.
+   - Runner: `C:\actions-runner` (name `offers-pc`, label `offers-agent`), started
+     hidden at sign-in by a shortcut in the Startup folder; console log
+     `C:\actions-runner\runner-console.log`. It only connects out to GitHub.
+   - Re-register (e.g. after removing it): download the runner, then
+     `config.cmd --url https://github.com/piotr6789/my-offers-agent-ai --token <token>`
+     with a token from `gh api -X POST repos/piotr6789/my-offers-agent-ai/actions/runners/registration-token`.
+6. Manual commands need `AGENT_HOME` (compose refuses to start without it, so a
+   dev checkout cannot replace the running agent by accident):
+   `$env:AGENT_HOME="C:/projekty/my-offers-agent-prod"; docker compose ps` /
+   `docker compose logs -f agent`. Status also via `/status` in the bot.
+7. Before running the agent from `.venv` by hand, stop the containers
+   (`docker compose stop`) — two bots would fight over Telegram updates. Local runs use
+   the dev database in `./data`, not the production one.
 
 Limits of a PC: Docker Desktop starts only after the owner signs in, so after an
 unattended reboot (e.g. Windows Update) nothing runs until login. Offers published

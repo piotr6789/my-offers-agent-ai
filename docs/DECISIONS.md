@@ -30,6 +30,7 @@ reason — re-open a decision only with new information.
 | 23 | 2026-11-30 | Direct fetchers only for sites that allow plain HTTP + expose JobPosting JSON-LD (justjoin.it, nofluffjobs.com, solid.jobs); anti-bot-protected boards via email alerts | Respect robots.txt and site intent; JSON-LD is stable structured data; bypassing anti-bot is fragile |
 | 24 | 2026-11-30 | First poll of a source is a silent baseline; afterwards only unseen URLs are fetched | Avoids ~15k messages on first run; URL diff is reliable because justjoin's sitemap `lastmod` changes daily for all offers |
 | 25 | 2026-11-30 | Until scoring exists: pre-filter = offer mentions one of the owner's stack technologies (title or description); all messages silent | Keeps volume manageable without hiding plausible offers; no score → nothing qualifies for sound |
+| 26 | 2026-11-30 | Skip useme.com and inhire.io; bulldogjob.pl and pracuj.pl via email alerts | useme offers no alerts; inhire has no public structured data and a profile-based (privacy-risky) model |
 
 ## Proposed, awaiting confirmation
 

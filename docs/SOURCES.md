@@ -29,6 +29,15 @@ endpoints disallowed in robots.txt (e.g. `/api/`). Sites that block plain HTTP g
 | inhire.io | IT | allowed | ✅ | ❌ on home page | unknown | To verify later |
 | LinkedIn | general | — | — | — | job-alert emails | Already set up (email alerts) |
 
+## Implementation status
+
+- ✅ justjoin.it, nofluffjobs.com (categories backend, frontend, fullstack; `?page=5` →
+  up to 100 newest per category), solid.jobs — implemented in `src/offers_agent/sources/`
+  and verified live on 2026-11-30 (10 800 / 244 / 3 825 offers listed).
+- Notes from live checks: justjoin's sitemap repeats some URLs (deduplicated), is not
+  ordered, and contains offers posted the same day; its JSON-LD can list both B2B and UoP
+  (`["full_time", "b2b"]`) — only the first salary is kept for now.
+
 ## Recommended approach per source
 
 ### justjoin.it (MVP)

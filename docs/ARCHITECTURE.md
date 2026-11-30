@@ -63,12 +63,28 @@ and flagged.
 | `scheduler` | Polling loop per source, health checks |
 | `db` | SQLite schema and access |
 
-Implemented so far (stage 1): `db`, `notify` (Telegram client only), plus `models`,
-`config` and `cli`. The rest is still a plan — update this table when code lands.
+Implemented so far (stages 1–2): `sources/` (justjoin, nofluffjobs, solidjobs),
+`normalize` (inside `sources/jsonld.py`), `filters` (stack keywords only), `notify`
+(client + formatting), `db`, plus `pipeline`, `http`, `models`, `config` and `cli`
+(`poll --loop` acts as the scheduler). Still planned: `dedup`, `scoring`, `bot`.
+
+### Polling cycle (stage 2)
+
+1. `discover()` lists offer URLs cheaply (sitemap or listing pages).
+2. First run of a source: all URLs go to `seen_urls` silently (baseline).
+3. Later runs: unseen URLs (max 300 per cycle) are fetched one by one with a 1 s delay;
+   JSON-LD → `Offer` → `offers` + `sightings`. Fetch errors leave the URL unseen for retry.
+4. `filters.reject_reason` sets `offers.filter_reason` (kept for later calibration).
+5. `deliver_pending` sends every unfiltered, undelivered offer in id (discovery) order and
+   sets status `shown`. Telegram failures leave offers pending for the next cycle.
 
 ## Data model (SQLite)
 
-- `offers` — one row per unique offer; normalized fields, `is_foreign`, current `status`.
+- `offers` — one row per unique offer; normalized fields, `is_foreign`, current `status`,
+  `filter_reason` (why it was not delivered), `notified_at` / `message_id`.
+- `seen_urls` — every URL a source listed (incl. the silent baseline), per source.
+- `source_state` — baseline time, last poll time and last error per source (input for
+  health monitoring later).
 - `sightings` — every publication of an offer on a source (`UNIQUE(source, external_id)`);
   multiple sightings per offer = "also seen on".
 - `status_events` — append-only history of status changes with optional reason

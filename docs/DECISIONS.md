@@ -28,6 +28,8 @@ reason — re-open a decision only with new information.
 | 21 | 2026-11-30 | SQLite via stdlib `sqlite3` (no ORM), `httpx` for HTTP, `python-dotenv`, `pytest` | Small dependency surface; schema is simple enough without an ORM |
 | 22 | 2026-11-30 | Repo outside OneDrive with `.venv` inside it; Docker Desktop used from stage 1 | OneDrive would sync thousands of venv files and the `.env`; owner wants to work with Docker right away |
 | 23 | 2026-11-30 | Direct fetchers only for sites that allow plain HTTP + expose JobPosting JSON-LD (justjoin.it, nofluffjobs.com, solid.jobs); anti-bot-protected boards via email alerts | Respect robots.txt and site intent; JSON-LD is stable structured data; bypassing anti-bot is fragile |
+| 24 | 2026-11-30 | First poll of a source is a silent baseline; afterwards only unseen URLs are fetched | Avoids ~15k messages on first run; URL diff is reliable because justjoin's sitemap `lastmod` changes daily for all offers |
+| 25 | 2026-11-30 | Until scoring exists: pre-filter = offer mentions one of the owner's stack technologies (title or description); all messages silent | Keeps volume manageable without hiding plausible offers; no score → nothing qualifies for sound |
 
 ## Proposed, awaiting confirmation
 

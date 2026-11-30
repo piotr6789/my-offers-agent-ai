@@ -6,6 +6,6 @@ services:
       DB_PATH: /app/data/offers.db
     volumes:
       - ./data:/app/data
-    # Replaced by the long-running worker command once the scheduler exists.
-    command: ["init-db"]
-    restart: "no"
+    # Poll all sources every 15 minutes and deliver new offers to Telegram.
+    command: ["poll", "--loop", "--interval", "15"]
+    restart: unless-stopped

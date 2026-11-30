@@ -27,6 +27,7 @@ reason — re-open a decision only with new information.
 | 20 | 2026-11-30 | Score penalties: foreign −15, hybrid −15, cumulative, floor 0 | Owner prefers remote, domestic offers; confirms the proposed foreign value |
 | 21 | 2026-11-30 | SQLite via stdlib `sqlite3` (no ORM), `httpx` for HTTP, `python-dotenv`, `pytest` | Small dependency surface; schema is simple enough without an ORM |
 | 22 | 2026-11-30 | Repo outside OneDrive with `.venv` inside it; Docker Desktop used from stage 1 | OneDrive would sync thousands of venv files and the `.env`; owner wants to work with Docker right away |
+| 23 | 2026-11-30 | Direct fetchers only for sites that allow plain HTTP + expose JobPosting JSON-LD (justjoin.it, nofluffjobs.com, solid.jobs); anti-bot-protected boards via email alerts | Respect robots.txt and site intent; JSON-LD is stable structured data; bypassing anti-bot is fragile |
 
 ## Proposed, awaiting confirmation
 

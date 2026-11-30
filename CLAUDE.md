@@ -41,6 +41,7 @@ docker compose build; docker compose run --rm agent check-telegram --silent
 | `docs/ARCHITECTURE.md` | Pipeline, modules, data model, stack |
 | `docs/DECISIONS.md` | Decision log with reasons — check before re-proposing an alternative |
 | `docs/ROADMAP.md` | Stages, current status, open questions waiting for the owner |
+| `docs/SOURCES.md` | Researched job sources: access method, robots.txt, data available, verdict |
 | `docs/SETUP.md` | Accounts and local environment the owner prepares (Telegram, Gmail, LinkedIn, Anthropic) |
 
 Keep these docs current: when a decision is made, a stage finishes or a question is

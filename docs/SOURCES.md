@@ -17,16 +17,16 @@ endpoints disallowed in robots.txt (e.g. `/api/`). Sites that block plain HTTP g
 | **nofluffjobs.com** | IT | offers (`/pl/job/...`) allowed, `/api/` + `/posting/` disallowed | ✅ 200 | ✅ very rich: `employmentType` (e.g. CONTRACTOR), salary incl. per-day, skills, seniority, location | category listing pages (20 offers/page), no sitemap in robots | **Fetcher #2** |
 | **solid.jobs** | IT | everything allowed | ✅ 200 | ✅ `employmentType`, salary, skills, experience | `sitemap-offers.xml` (~3.8k, `lastmod`) | **Fetcher #3** — ToS has no scraping clause |
 | theprotocol.it | IT | allowed | ❌ 403 (anti-bot) | — | — | Email alerts |
-| pracuj.pl | general (big IT section) | offers allowed | ❌ 403 (anti-bot) | — | — | Email alerts |
-| bulldogjob.pl | IT | mostly allowed (`/feeds` disallowed) | ❌ 403 (anti-bot) | — | — | Email alerts |
-| useme.com | freelance | `/pl/jobs/` allowed, crawl-delay 10 | ❌ 403 (anti-bot) | — | — | Email alerts (if offered) |
+| pracuj.pl | general (big IT section) | offers allowed | ❌ 403 (anti-bot) | — | — | Email alerts — ✅ set up |
+| bulldogjob.pl | IT | mostly allowed (`/feeds` disallowed) | ❌ 403 (anti-bot) | — | — | Email alerts — ✅ set up |
+| useme.com | freelance | `/pl/jobs/` allowed, crawl-delay 10 | ❌ 403 (anti-bot) | — | — | **Skipped** — no offer alerts available to the owner |
 | 4programmers.net/Praca | IT community | allowed | ❌ 403 (anti-bot) | — | — | Low priority |
 | pl.indeed.com | general | heavy restrictions | anti-bot | — | — | Email alerts |
 | aplikuj.pl | general | allowed | — | — | — | ToS explicitly forbids scraping → email alerts or skip |
 | olx.pl, gowork.pl, praca.pl, infopraca.pl | general | mostly allowed | not probed | — | — | Skip (low IT quality, duplicates) |
 | rocketjobs.pl | general (Just Join IT's sister) | same as justjoin | ✅ | ✅ | sitemap (~13k) | Skip — IT offers are on justjoin.it |
 | pl.jooble.org, nuzle.pl | aggregators | partly restricted | — | — | — | Skip — only duplicates of other boards |
-| inhire.io | IT | allowed | ✅ | ❌ on home page | unknown | To verify later |
+| inhire.io | IT | allowed; `app.inhire.io` has none | ✅ | ❌ | none — offers render client-side from an undisclosed backend; sitemap lists only blog posts | **Skipped** — no public structured data; profile-based model is a privacy risk; low activity |
 | LinkedIn | general | — | — | — | job-alert emails | Already set up (email alerts) |
 
 ## Implementation status
@@ -65,10 +65,23 @@ Plain HTTP gets 403 from anti-bot protection. Bypassing it (headless browser ste
 proxies) is fragile and against the sites' intent, so we don't. Instead the owner sets up
 each board's **email alerts** to the dedicated Gmail; the IMAP reader (stage 6) parses them.
 
+## Email-alert sources (all delivered to the dedicated Gmail)
+
+| Source | Status | Configuration |
+|---|---|---|
+| LinkedIn | ✅ | 3 alerts — see `ARCHITECTURE.md` |
+| pracuj.pl | ✅ | Saved search with notifications on; email channel and first email to confirm |
+| bulldogjob.pl | ✅ | Alert set up |
+| theprotocol.it | ⬜ pending | — |
+| pl.indeed.com | ⬜ pending | — |
+| useme.com | ❌ skipped | No offer alerts |
+
+Account rules for every board: registered with the dedicated Gmail, CV not uploaded,
+profile hidden from employers, marketing consents off. The email parser per board will
+be built from real alert emails once they arrive (stage 6).
+
 ## Open items
 
 - Terms of service for justjoin.it and nofluffjobs.com could not be fetched automatically
   (JS-rendered / connection closed); read them manually before going to production.
-- Owner: create email alerts on theprotocol.it, pracuj.pl, bulldogjob.pl (and optionally
-  useme, indeed) pointing to the dedicated Gmail.
-- inhire.io: check whether it lists offers publicly and in what format.
+- Owner: finish alerts on theprotocol.it and pl.indeed.com; confirm pracuj.pl sends email.

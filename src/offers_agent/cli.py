@@ -7,9 +7,10 @@ import time
 
 import httpx
 
-from offers_agent import db
+from offers_agent import bot, db
 from offers_agent.config import ConfigError, load_settings
 from offers_agent.http import PoliteClient
+from offers_agent.models import OfferStatus
 from offers_agent.notify.format import format_offer
 from offers_agent.notify.telegram import TelegramClient, TelegramError
 from offers_agent.pipeline import deliver_pending, poll_source
@@ -53,10 +54,13 @@ def _run_cycle(conn, sources, telegram: TelegramClient | None) -> None:
     if telegram is None:
         return
     # No scoring yet, so nothing reaches the 80+ threshold: every message is silent.
-    try:
-        sent = deliver_pending(
-            conn, lambda offer: telegram.send_message(format_offer(offer), silent=True)
+    def send(offer_id: int, offer) -> int:
+        return telegram.send_message(
+            format_offer(offer), silent=True, buttons=bot.keyboard_for(offer_id, OfferStatus.SHOWN)
         )
+
+    try:
+        sent = deliver_pending(conn, send)
     except TelegramError as exc:
         # Undelivered offers stay pending and are retried next cycle.
         log.error("Telegram delivery failed: %s", exc)
@@ -93,6 +97,19 @@ def cmd_poll(args: argparse.Namespace) -> int:
             telegram.close()
 
 
+def cmd_bot(args: argparse.Namespace) -> int:
+    settings = load_settings()
+    settings.require("telegram_bot_token", "telegram_chat_id")
+    telegram = TelegramClient(settings.telegram_bot_token, settings.telegram_chat_id)
+    conn = db.connect(settings.db_path)
+    try:
+        bot.run(conn, telegram)
+    finally:
+        conn.close()
+        telegram.close()
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
@@ -117,6 +134,8 @@ def main(argv: list[str] | None = None) -> int:
     poll.add_argument("--interval", type=int, default=15, help="minutes between cycles")
     poll.add_argument("--delay", type=float, default=1.0, help="seconds between requests")
     poll.set_defaults(func=cmd_poll)
+
+    sub.add_parser("bot", help="handle Telegram buttons and commands").set_defaults(func=cmd_bot)
 
     args = parser.parse_args(argv)
     try:

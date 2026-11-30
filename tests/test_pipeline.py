@@ -84,8 +84,8 @@ def test_deliver_pending_sends_in_order_once(tmp_path):
     )
     sent = []
 
-    assert deliver_pending(conn, lambda o: sent.append(o.url) or len(sent)) == 2
-    assert deliver_pending(conn, lambda o: sent.append(o.url) or len(sent)) == 0
+    assert deliver_pending(conn, lambda _id, o: sent.append(o.url) or len(sent)) == 2
+    assert deliver_pending(conn, lambda _id, o: sent.append(o.url) or len(sent)) == 0
     assert sent == ["a", "b"]
     statuses = [r[0] for r in conn.execute("SELECT status FROM offers ORDER BY id")]
     assert statuses == ["shown", "shown"]

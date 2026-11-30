@@ -74,7 +74,7 @@ each board's **email alerts** to the dedicated Gmail; the IMAP reader (stage 6) 
 | bulldogjob.pl | ✅ | Alert set up |
 | theprotocol.it | ✅ | Alert set up |
 | pl.indeed.com | ✅ | Alert set up |
-| inhire.io | ⬜ in progress | Email notifications available; profile hidden from companies, current employer blocked if possible |
+| inhire.io | ✅ | Email notifications on; profile hidden from companies, current employer blocked if possible |
 | useme.com | ❌ skipped | No offer alerts |
 
 Account rules for every board: registered with the dedicated Gmail, CV not uploaded,
@@ -85,4 +85,4 @@ be built from real alert emails once they arrive (stage 6).
 
 - Terms of service for justjoin.it and nofluffjobs.com could not be fetched automatically
   (JS-rendered / connection closed); read them manually before going to production.
-- Owner: finish inhire.io notifications; confirm that pracuj.pl sends email.
+- Owner: confirm that pracuj.pl sends email.

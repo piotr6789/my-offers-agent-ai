@@ -32,6 +32,7 @@ reason — re-open a decision only with new information.
 | 25 | 2026-11-30 | Until scoring exists: pre-filter = offer mentions one of the owner's stack technologies (title or description); all messages silent | Keeps volume manageable without hiding plausible offers; no score → nothing qualifies for sound |
 | 26 | 2026-11-30 | Skip useme.com; bulldogjob.pl and pracuj.pl via email alerts | useme offers no alerts |
 | 27 | 2026-11-30 | inhire.io via email notifications (supersedes the inhire part of 26); theprotocol.it and Indeed alerts set up | No direct fetching is possible, but email alerts are; privacy kept by a hidden profile |
+| 28 | 2026-11-30 | Bot as a separate long-polling process sharing SQLite (WAL); every status change undoable | Taps must be handled in seconds while polling sleeps 15 min; owner confirms everything and can correct mistakes |
 
 ## Proposed, awaiting confirmation
 

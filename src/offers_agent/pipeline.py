@@ -69,11 +69,14 @@ def poll_source(conn: sqlite3.Connection, source: Source) -> PollStats:
     return stats
 
 
-def deliver_pending(conn: sqlite3.Connection, send: Callable[[Offer], int]) -> int:
-    """Send undelivered offers in discovery order; returns how many were sent."""
+def deliver_pending(conn: sqlite3.Connection, send: Callable[[int, Offer], int]) -> int:
+    """Send undelivered offers in discovery order; returns how many were sent.
+
+    `send(offer_id, offer)` delivers one offer and returns its Telegram message id.
+    """
     sent = 0
     for offer_id, offer in db.pending_notifications(conn):
-        message_id = send(offer)
+        message_id = send(offer_id, offer)
         db.mark_notified(conn, offer_id, message_id)
         sent += 1
     return sent

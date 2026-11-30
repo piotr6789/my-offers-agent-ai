@@ -9,3 +9,14 @@ services:
     # Poll all sources every 15 minutes and deliver new offers to Telegram.
     command: ["poll", "--loop", "--interval", "15"]
     restart: unless-stopped
+
+  bot:
+    build: .
+    env_file: .env
+    environment:
+      DB_PATH: /app/data/offers.db
+    volumes:
+      - ./data:/app/data
+    # Handles status buttons and commands from the owner's Telegram chat.
+    command: ["bot"]
+    restart: unless-stopped

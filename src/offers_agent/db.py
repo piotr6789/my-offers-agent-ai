@@ -38,6 +38,11 @@ CREATE TABLE IF NOT EXISTS seen_urls (
     PRIMARY KEY (source, url)
 );
 
+CREATE TABLE IF NOT EXISTS kv (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS source_state (
     source       TEXT PRIMARY KEY,
     baselined_at TEXT,
@@ -79,9 +84,11 @@ MIGRATIONS = [
 
 def connect(db_path: Path) -> sqlite3.Connection:
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(db_path)
+    conn = sqlite3.connect(db_path, timeout=30)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    # The poller and the bot are separate processes sharing this file.
+    conn.execute("PRAGMA journal_mode = WAL")
     conn.executescript(SCHEMA)
     for table, column, definition in MIGRATIONS:
         existing = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
@@ -216,6 +223,47 @@ def mark_notified(conn: sqlite3.Connection, offer_id: int, message_id: int) -> N
             (_now(), message_id, offer_id),
         )
     set_status(conn, offer_id, OfferStatus.SHOWN)
+
+
+def get_offer_row(conn: sqlite3.Connection, offer_id: int) -> sqlite3.Row | None:
+    return conn.execute("SELECT * FROM offers WHERE id = ?", (offer_id,)).fetchone()
+
+
+def status_history(conn: sqlite3.Connection, offer_id: int) -> list[sqlite3.Row]:
+    """Status events of an offer, oldest first."""
+    return conn.execute(
+        "SELECT status, reason FROM status_events WHERE offer_id = ? ORDER BY id", (offer_id,)
+    ).fetchall()
+
+
+def status_counts(conn: sqlite3.Connection) -> dict[str, int]:
+    rows = conn.execute(
+        "SELECT status, COUNT(*) AS n FROM offers WHERE notified_at IS NOT NULL GROUP BY status"
+    )
+    return {row["status"]: row["n"] for row in rows}
+
+
+def offers_with_status(
+    conn: sqlite3.Connection, status: OfferStatus, limit: int = 30
+) -> list[sqlite3.Row]:
+    return conn.execute(
+        "SELECT id, title, company, url FROM offers WHERE status = ? ORDER BY id DESC LIMIT ?",
+        (status, limit),
+    ).fetchall()
+
+
+def kv_get(conn: sqlite3.Connection, key: str) -> str | None:
+    row = conn.execute("SELECT value FROM kv WHERE key = ?", (key,)).fetchone()
+    return row["value"] if row else None
+
+
+def kv_set(conn: sqlite3.Connection, key: str, value: str) -> None:
+    with conn:
+        conn.execute(
+            "INSERT INTO kv (key, value) VALUES (?, ?)"
+            " ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+            (key, value),
+        )
 
 
 def _row_to_offer(row: sqlite3.Row) -> Offer:

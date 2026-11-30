@@ -90,7 +90,7 @@ Implemented so far (stage 1): `db`, `notify` (Telegram client only), plus `model
 ## Candidate sources (to be verified in source discovery)
 
 Only **Polish sources** are in scope (foreign offers are accepted only when they appear
-there — see `REQUIREMENTS.md`).
+there — see `REQUIREMENTS.md`). Researched verdicts per source: **`docs/SOURCES.md`**.
 
 Polish IT: Just Join IT, No Fluff Jobs, theprotocol.it, Bulldogjob, Pracuj.pl, Indeed (pl).
 Freelance: Useme.

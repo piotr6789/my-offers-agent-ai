@@ -54,6 +54,7 @@ reason — re-open a decision only with new information.
 | 47 | 2026-12-01 | Offers known only from an alert e-mail header (LinkedIn, pracuj.pl) are delivered with a "📧 Tylko nagłówek" label; B2B / workload / work-mode rules do not reject them, the pre-filter and rate / level / language / technology rules still apply | Owner's choice. Their pages cannot be read (LinkedIn robots.txt forbids automated access; pracuj.pl is behind Cloudflare), so "no hours stated" would reject every one of them; dedup still links them to full copies on other boards |
 | 48 | 2026-12-01 | Bulldogjob: discovery from alert e-mails, data from its offer pages (JSON-LD), header only as fallback | A re-check showed offer pages are served (200) and allowed by robots.txt |
 | 49 | 2026-12-01 | Alert mailbox read-only (IMAP EXAMINE, BODY.PEEK) over "All Mail", progress tracked by IMAP UID per board | The owner reads alerts by hand too, so read/unread flags cannot be the agent's state; never changing the mailbox keeps it safe |
+| 50 | 2026-12-01 | Code guards on the workload rule: (a) "full time, fewer hours possible" counts only with a quoted fragment about hours / FTE / reduced workload — a choice of contract type (UoP/B2B) does not; (b) an unstated workload can never be lifted by the model's exception | Live offers slipped through: the model read "choose UoP or B2B" as negotiable hours and vetoed "hours not stated, may be flexible" — against the owner's rule that unstated workload is cut |
 
 ## Proposed, awaiting confirmation
 

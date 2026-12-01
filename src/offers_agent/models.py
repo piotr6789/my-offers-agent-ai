@@ -46,3 +46,6 @@ class Offer:
     rate_currency: str | None = None
     rate_unit: str | None = None  # "hour" | "day" | "month"
     published_at: datetime | None = None
+    # Only the alert e-mail header is known (title, company, place, maybe salary): the
+    # offer page cannot be fetched (anti-bot or robots.txt), so there is no description.
+    header_only: bool = False

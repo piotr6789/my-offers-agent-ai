@@ -26,7 +26,10 @@ winget install Docker.DockerDesktop   # needs virtualization + WSL2, reboots onc
 ## Private Gmail
 
 1. New Gmail account with a neutral name (no employer name). Enable 2-step verification.
-2. IMAP access with an app password is configured later (stage 6), not needed for MVP.
+2. IMAP access: app password (Google account → Security → App passwords; needs 2-step
+   verification with a phone or authenticator, not only a passkey) in both `.env` files
+   (production folder and dev checkout) as `GMAIL_ADDRESS` / `GMAIL_APP_PASSWORD` — done
+   2026-12-01. The agent opens "All Mail" read-only, so reading alerts by hand is fine.
 3. The same mailbox will receive alerts from other job boards.
 
 ## LinkedIn job alerts

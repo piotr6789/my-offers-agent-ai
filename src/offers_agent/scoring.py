@@ -29,6 +29,7 @@ FOREIGN_PENALTY = 15
 HYBRID_PENALTY = 15
 ENGLISH_C1_PENALTY = 15
 MAX_OFFICE_DAYS_PER_MONTH = 2
+HEADER_ONLY_LABEL = "📧 Tylko nagłówek z alertu — sprawdź wymiar, umowę i tryb pracy"
 FULL_TIME_HOURS_PER_WEEK = 40  # anything below a 40 h full-time job counts as part time
 # A rule-rejected offer is still delivered when the model flags it as worth showing
 # and its fit score is at least this high.
@@ -161,11 +162,18 @@ def offer_prompt(offer: Offer) -> str:
         if offer.rate_min is not None or offer.rate_max is not None
         else "not stated in structured data"
     )
+    if offer.header_only:
+        description = (
+            "(none - only the job-alert e-mail header above is available; the offer page "
+            "cannot be read. Answer 'unknown' for everything the header does not state.)"
+        )
+    else:
+        description = offer.description[:MAX_DESCRIPTION_CHARS]
     return (
         f"Title: {offer.title}\nCompany: {offer.company}\nLocation: {offer.location or '?'}\n"
         f"Contract types (board metadata): {', '.join(offer.contract_types) or '?'}\n"
         f"Salary (board metadata, may be UoP): {salary}\n\n"
-        f"Description:\n{offer.description[:MAX_DESCRIPTION_CHARS]}"
+        f"Description:\n{description}"
     )
 
 
@@ -253,19 +261,29 @@ def apply_rules(a: Assessment | None, offer: Offer, rates: dict[str, float]) -> 
     best_rate = v.hourly_max if v.hourly_max is not None else v.hourly_min
     workload = effective_workload(a)
 
+    # Header-only offers (alert e-mail, page not readable): the rules that need the
+    # description (contract, workload, work mode) cannot be judged, so they do not reject;
+    # rate, level, language and technology can still be read from the header.
+    needs_description = not offer.header_only
+    if offer.header_only:
+        v.labels.append(HEADER_ONLY_LABEL)
     rejects = [
-        (a.b2b_possible == "no", "brak umowy B2B"),
-        (workload in ("full_time", "unspecified"), "pełny etat / brak informacji o wymiarze"),
+        (needs_description and a.b2b_possible == "no", "brak umowy B2B"),
+        (
+            needs_description and workload in ("full_time", "unspecified"),
+            "pełny etat / brak informacji o wymiarze",
+        ),
         (best_rate is not None and best_rate < MIN_HOURLY_PLN, "stawka poniżej 80 PLN/h"),
         (best_rate is None and a.seniority in ("intern", "junior"), "junior bez podanej stawki"),
-        (a.work_mode == "onsite", "praca stacjonarna"),
+        (needs_description and a.work_mode == "onsite", "praca stacjonarna"),
         (
-            a.work_mode == "hybrid" and a.office_city is not None
+            needs_description and a.work_mode == "hybrid" and a.office_city is not None
             and "pozna" not in a.office_city.lower(),
             "hybryda poza Poznaniem",
         ),
         (
-            a.work_mode == "hybrid" and a.office_days_per_month is not None
+            needs_description and a.work_mode == "hybrid"
+            and a.office_days_per_month is not None
             and a.office_days_per_month > MAX_OFFICE_DAYS_PER_MONTH,
             "hybryda częściej niż 2 dni w miesiącu",
         ),
@@ -287,7 +305,7 @@ def apply_rules(a: Assessment | None, offer: Offer, rates: dict[str, float]) -> 
     penalty = 0
     if offer.is_foreign:
         penalty += FOREIGN_PENALTY
-    if a.work_mode in ("hybrid", "onsite"):
+    if needs_description and a.work_mode in ("hybrid", "onsite"):
         # On-site and non-Poznań hybrid only get here as model-vetoed exceptions.
         penalty += HYBRID_PENALTY
         city = a.office_city or "?"

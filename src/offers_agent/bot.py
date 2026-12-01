@@ -13,7 +13,7 @@ from offers_agent import db, health
 from offers_agent.config import load_settings
 from offers_agent.models import OfferStatus
 from offers_agent.notify.telegram import TelegramClient, TelegramError
-from offers_agent.sources import ALL_SOURCES
+from offers_agent.sources import source_names
 
 log = logging.getLogger(__name__)
 
@@ -169,7 +169,7 @@ def handle_command(conn: sqlite3.Connection, text: str) -> str:
         return "\n".join(lines)
     if command == "/status":
         settings = load_settings()
-        ctx = health.ReportContext(list(ALL_SOURCES), settings.llm_monthly_budget_usd)
+        ctx = health.ReportContext(source_names(settings), settings.llm_monthly_budget_usd)
         return health.build_report(conn, ctx)
     return HELP
 

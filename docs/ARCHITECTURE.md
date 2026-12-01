@@ -223,6 +223,27 @@ Other: company careers-page watchlist, LinkedIn job-alert emails with location P
 
 Dropped: RemoteOK, We Work Remotely, HN "Who is hiring", Upwork — foreign job boards.
 
+### E-mail alert sources (stage 6, `sources/email_alerts.py`)
+
+- `Mailbox` logs in to Gmail over IMAP with the app password and **EXAMINEs "All Mail"**
+  (read-only, `BODY.PEEK`): nothing is marked read, moved or deleted; mails the owner
+  already opened still count.
+- One `Source` per board (`linkedin`, `pracuj`, `bulldogjob`), filtered by sender
+  domain. Position = highest processed IMAP UID per board in `kv`
+  (`email_position:<board>` = `<UIDVALIDITY>:<UID>`), saved by `poll_finished()` only after
+  the poll stored its offers. The first poll reads the last 7 days.
+- No silent baseline (`baseline_on_first_run = False`): an alert already is a "new
+  offers" notification. An empty inbox is not a source error (`empty_listing_is_error =
+  False`), so health checks rely on the stale timer (72 h without a new offer).
+- Parsers flatten the HTML into (text, link, class) tokens and read each board's layout;
+  canonical URLs without tracking parameters (`linkedin.com/jobs/view/<id>/`,
+  `pracuj.pl/praca/…,oferta,<id>`, `bulldogjob.com/companies/jobs/<id>-<slug>`).
+- `header_only` offers (LinkedIn, pracuj): the prompt tells the model there is no
+  description; rules that need it (B2B, workload, work mode) do not reject; label
+  "📧 Tylko nagłówek z alertu…". Bulldogjob pages are fetched for the full JSON-LD offer.
+- Dedup: a full offer matching a header-only one is stored and scored separately, linked
+  as a possible duplicate, so a description is never lost behind a header.
+
 ### LinkedIn alerts configured (2026-11-30, delivered to the dedicated Gmail)
 
 | Alert | Location | Filters |

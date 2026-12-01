@@ -21,7 +21,7 @@ from tests.test_scoring import assessment
         ("Bolt", "Bolt"),
         ("Bolt Digital", None),
         ("JetBrains s.r.o.", "JetBrains"),
-        ("Docplanner Tech", "Docplanner (ZnanyLekarz)"),
+        ("Docplanner Tech", None),  # removed from the list by the owner
         ("Link Group", None),
         ("", None),
     ],

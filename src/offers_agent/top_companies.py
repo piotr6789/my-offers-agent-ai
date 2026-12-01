@@ -53,7 +53,6 @@ TOP_COMPANIES: dict[str, tuple[str, ...]] = {
     "Spotify": ("spotify",),
     "Bolt": ("=bolt", "bolt technology", "bolt operations"),
     # Polish scale-ups
-    "Docplanner (ZnanyLekarz)": ("docplanner", "znanylekarz"),
     "Booksy": ("booksy",),
     "Brainly": ("brainly",),
     "Spacelift": ("spacelift",),

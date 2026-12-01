@@ -464,6 +464,19 @@ def gem_candidates(
     ).fetchall()
 
 
+def rule_rejected_since(conn: sqlite3.Connection, since: datetime) -> list[sqlite3.Row]:
+    """Offers rejected by the owner's rules (after the LLM) since `since`, never sent."""
+    return conn.execute(
+        """
+        SELECT id, company, assessment FROM offers
+        WHERE filter_reason LIKE 'llm:%' AND scored_at >= ? AND notified_at IS NULL
+          AND assessment IS NOT NULL
+        ORDER BY id
+        """,
+        (since.isoformat(timespec="seconds"),),
+    ).fetchall()
+
+
 def offer_with_sighting(conn: sqlite3.Connection, offer_id: int) -> sqlite3.Row:
     """Offer row joined with its first sighting (source, external_id) for _row_to_offer."""
     return conn.execute(

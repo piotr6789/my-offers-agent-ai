@@ -28,6 +28,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # The runner inherits the environment of whatever started it; read PATH from the
+      # registry so Python and Docker are found even if they were installed later.
+      - name: Load PATH from the registry
+        run: |
+          $paths = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
+          $paths -split ";" | Where-Object { $_ } | Add-Content -Path $env:GITHUB_PATH -Encoding utf8
+
       - name: Check production folder
         run: |
           if (-not $env:AGENT_HOME) { throw "Repository variable AGENT_HOME is not set" }

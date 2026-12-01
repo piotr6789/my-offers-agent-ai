@@ -68,3 +68,11 @@ jobs:
               throw "Service $service is not running"
             }
           }
+
+      # Only after the new containers run: drop image versions replaced by this build
+      # (untagged "<none>" images no container uses) and build cache older than a week.
+      - name: Remove old images
+        run: |
+          $ErrorActionPreference = "Continue"
+          docker image prune -f 2>&1 | Write-Host
+          docker builder prune -f --filter "until=168h" 2>&1 | Write-Host

@@ -62,7 +62,7 @@ Split of responsibilities: **the LLM only reads the offer, code decides.**
 5. `pipeline.score_pending` stores the verdict (`filter_reason = "llm: …"` for rejections).
    No API key → offers are delivered unscored ("❔ Bez oceny"). API errors retry next cycle;
    after 3 failed attempts the offer is delivered unscored. `MAX_LLM_CALLS_PER_DAY`
-   (default 500) caps spend; over the cap offers wait for the next day.
+   (default 1000) caps spend; over the cap offers wait for the next day.
 6. Delivery: only scored offers are sent, still in discovery order. Sound only for final
    score ≥ 80 outside quiet hours 23:00–08:30 Warsaw time; after 08:30 one digest message
    with sound lists the 80+ offers delivered during the night.
@@ -216,8 +216,8 @@ open alerts. `offers-agent health` exits 1 when the poller is stalled (Docker he
 ## Estimated cost
 
 - LLM (Haiku 5.5, $0.10 / $0.50 per 1M tokens): ~3k input + ~500 output tokens per
-  offer ≈ $0.00055; 150–250 offers/day reaching the model ≈ **$2–6/month** (max ~$8 with
-  the default `MAX_LLM_CALLS_PER_DAY=500`), plus the 10 USD/month limit in Claude Console.
+  offer ≈ $0.00055; 150–250 offers/day reaching the model ≈ **$2–6/month** (max ~$11 at the measured cost with
+  the default `MAX_LLM_CALLS_PER_DAY=1000`), plus the 10 USD/month limit in Claude Console.
   Sonnet 5.5 would be ~$15–30/month, Opus 5.5 ~$50–80/month.
   **Measured 2026-11-30** (11 real offers, Haiku 5.5): ~$0.00037 per offer — most input
   tokens are cache reads of the instructions + profile — i.e. ≈ $3/month at 250 offers/day.

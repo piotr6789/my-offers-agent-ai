@@ -141,7 +141,7 @@ def score_pending(
     conn: sqlite3.Connection,
     assess: Callable[[Offer], Assessment | None] | None,
     rates: dict[str, float],
-    max_calls_per_day: int = 500,
+    max_calls_per_day: int = 1000,
 ) -> ScoreStats:
     """Run the LLM on offers waiting for scoring and store the verdicts.
 

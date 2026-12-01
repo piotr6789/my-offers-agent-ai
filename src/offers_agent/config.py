@@ -19,7 +19,7 @@ class Settings:
     db_path: Path
     anthropic_model: str = "claude-haiku-5-5"
     profile_path: Path = Path("profile/profile.md")
-    max_llm_calls_per_day: int = 500
+    max_llm_calls_per_day: int = 1000
     llm_monthly_budget_usd: float = 10.0
     gmail_address: str = ""
     gmail_app_password: str = ""
@@ -45,7 +45,7 @@ def load_settings(env_file: Path | None = None) -> Settings:
         db_path=Path(os.getenv("DB_PATH", "data/offers.db")),
         anthropic_model=os.getenv("ANTHROPIC_MODEL", "claude-haiku-5-5").strip(),
         profile_path=Path(os.getenv("PROFILE_PATH", "profile/profile.md")),
-        max_llm_calls_per_day=int(os.getenv("MAX_LLM_CALLS_PER_DAY", "500")),
+        max_llm_calls_per_day=int(os.getenv("MAX_LLM_CALLS_PER_DAY", "1000")),
         llm_monthly_budget_usd=float(os.getenv("LLM_MONTHLY_BUDGET_USD", "10")),
         gmail_address=os.getenv("GMAIL_ADDRESS", "").strip(),
         gmail_app_password=os.getenv("GMAIL_APP_PASSWORD", "").strip(),

@@ -189,6 +189,20 @@ def _health_checks(conn, sources, telegram: TelegramClient, score_stats, setting
         log.error("health notification failed: %s", exc)
 
 
+SLEEP_STEP_SECONDS = 30
+
+
+def sleep_until(deadline: float, step: float = SLEEP_STEP_SECONDS) -> None:
+    """Wait until a wall-clock deadline (time.time()) in short steps.
+
+    A single long time.sleep() is measured on a clock that stops while the PC sleeps or
+    hibernates, so after waking up the agent would keep waiting for the rest of the
+    interval. Checking the wall clock every `step` seconds resumes it right away.
+    """
+    while (remaining := deadline - time.time()) > 0:
+        time.sleep(min(remaining, step))
+
+
 def cmd_poll(args: argparse.Namespace) -> int:
     settings = load_settings()
     telegram = None
@@ -225,7 +239,7 @@ def cmd_poll(args: argparse.Namespace) -> int:
             except Exception:
                 log.exception("health bookkeeping failed")
             log.info("next cycle in %d min", args.interval)
-            time.sleep(args.interval * 60)
+            sleep_until(time.time() + args.interval * 60)
     finally:
         conn.close()
         client.close()

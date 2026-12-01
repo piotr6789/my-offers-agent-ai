@@ -316,3 +316,22 @@ def test_daily_report_once_a_day_after_nine(conn):
 def test_status_command(conn):
     assert "Stan agenta" in bot.handle_command(conn, "/status")
     assert "/status" in bot.handle_command(conn, "/pomoc")
+
+
+def test_sleep_until_follows_the_wall_clock(monkeypatch):
+    """After the machine wakes up, the wall clock has jumped: stop waiting at once."""
+    clock = {"now": 1000.0}
+    naps = []
+
+    def fake_sleep(seconds):
+        naps.append(seconds)
+        clock["now"] += seconds
+        if len(naps) == 2:
+            clock["now"] += 3 * 3600  # the PC slept for 3 hours during this nap
+
+    monkeypatch.setattr(cli.time, "time", lambda: clock["now"])
+    monkeypatch.setattr(cli.time, "sleep", fake_sleep)
+
+    cli.sleep_until(1000.0 + 15 * 60)
+
+    assert naps == [30, 30]

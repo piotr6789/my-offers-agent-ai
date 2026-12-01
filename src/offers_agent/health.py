@@ -371,16 +371,29 @@ def build_report(conn: sqlite3.Connection, ctx: ReportContext, now: datetime | N
     return "\n".join(lines)
 
 
-def daily_report(
-    conn: sqlite3.Connection, notify: Notify, ctx: ReportContext, now: datetime | None = None
-) -> None:
-    """Once a day, first cycle after REPORT_HOUR Warsaw time: silent status message."""
+def report_due(conn: sqlite3.Connection, now: datetime | None = None) -> bool:
+    """True once a day, in the first cycle after REPORT_HOUR Warsaw time."""
     now = now or _now()
     local = now.astimezone(quiet.WARSAW)
     if local.hour < REPORT_HOUR or quiet.is_quiet(now):
-        return
-    today = local.date().isoformat()
-    if db.kv_get(conn, REPORT_KEY) == today:
-        return
-    notify(build_report(conn, ctx, now), True)
-    db.kv_set(conn, REPORT_KEY, today)
+        return False
+    return db.kv_get(conn, REPORT_KEY) != local.date().isoformat()
+
+
+def daily_report(
+    conn: sqlite3.Connection,
+    notify: Notify,
+    ctx: ReportContext,
+    now: datetime | None = None,
+    extra_lines: list[str] | None = None,
+) -> bool:
+    """Silent status message once a day; returns True when it was sent now."""
+    now = now or _now()
+    if not report_due(conn, now):
+        return False
+    text = build_report(conn, ctx, now)
+    if extra_lines:
+        text += "\n\n" + "\n".join(extra_lines)
+    notify(text, True)
+    db.kv_set(conn, REPORT_KEY, now.astimezone(quiet.WARSAW).date().isoformat())
+    return True

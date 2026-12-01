@@ -95,6 +95,7 @@ technology, company, work mode / location, level, other. Reasons feed scoring ca
 | 18 | Foreign offers with 🌍 label and score penalty | ✅ | See behavioural rules |
 | 19 | Hybrid (Poznań) score penalty −15 | ✅ | See behavioural rules |
 | 20 | English C1/C2 requirement penalty −15 | ✅ | Other required languages → rejected |
+| 21 | Daily "gems" (💎 perełki) with the 09:00 report | ✅ 2026-12-01 | 0–3 offers rejected by the criteria that could tempt the owner to change jobs: **B2B (the only hard condition)**, full time is fine, B2B rate ≥ 140 PLN/h (135–139 only if the model rates it 80+), main stack .NET (alone or with other tech), frontend, or AI/LLM developer; not Python-only, data/analytics, JVM; not junior, not pure DevOps, no other required language. Sent once each, silently, with status buttons |
 
 ## Volume risk
 

@@ -58,6 +58,7 @@ later polls fetch and deliver only URLs not seen before.
 | `src/offers_agent/dedup.py` | Company/title keys, title similarity, duplicate / possible / repost matching |
 | `src/offers_agent/filters.py` | Cheap pre-filter before the LLM (non-dev titles, junior w/o rate, low B2B rate); stack keywords for display |
 | `src/offers_agent/scoring.py` | `Assessment` schema, `Scorer` (Claude structured output), `apply_rules` (owner's criteria → reject / penalties / labels) |
+| `src/offers_agent/gems.py` | Daily "gems": rejected but tempting offers (B2B, .NET/frontend/AI, 140+ PLN/h) sent with the 09:00 report |
 | `src/offers_agent/rates.py` | NBP exchange rates, any rate → PLN/h |
 | `src/offers_agent/quiet.py` | Quiet hours 23:00–08:30 Warsaw, sound rule (80+), last night window |
 | `profile/profile.md` | Candidate profile sent to the LLM — local only (gitignored), see `profile.example.md` |

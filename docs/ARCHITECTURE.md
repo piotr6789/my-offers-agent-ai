@@ -146,6 +146,19 @@ because poller and bot write concurrently.
 
 Since stage 4, step 3 runs `dedup.find_match` before storing a new offer (see below).
 
+## Daily gems (`gems.py`)
+
+With the 09:00 report (first cycle after 09:00 Warsaw), `select_gems` looks at offers
+rejected by the owner's rules (`filter_reason LIKE 'llm:%'`) in the last 3 days that were
+never sent (`gem_at`, `notified_at` empty) and keeps those with `b2b_possible = yes`,
+`main_stack` in dotnet / frontend / ai_llm (new Assessment field, the role's main
+technology), a B2B rate ≥ 140 PLN/h (135–139 only with fit ≥ 80), not junior, not pure
+DevOps, no other required language. Order: rate ≥ 140 first, then fit, then rate; at most
+3. The report lists them, then each is sent as its own silent offer message ("💎 Perełka —
+stack, rate", rejection reason, model fit as the score) with the usual status buttons, and
+marked `gem_at` + `notified_at`. Offers scored before the field existed have no
+`main_stack` and are never gems.
+
 ## Health monitoring (stage 7, `health.py`)
 
 Alerts go to the same Telegram chat; each is sent **once** when a problem starts (sound

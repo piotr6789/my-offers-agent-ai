@@ -50,7 +50,9 @@ Alert emails arrive daily, so LinkedIn is a slow, complementary source.
 
 ## Running 24/7 on the owner's PC (stage 7b)
 
-The PC is a private desktop that stays on. Docker Compose runs two services with
+The PC is the owner's private laptop (correction 2026-12-01: not a desktop). Closing
+the lid puts it to sleep, which the owner accepts: after waking, the agent resumes within
+~30 s and catches up on offers published meanwhile. Docker Compose runs two services with
 `restart: unless-stopped`: `agent` (poll every 15 min, Docker healthcheck via
 `offers-agent health`) and `bot` (Telegram buttons, commands, watchdog).
 

@@ -1,10 +1,11 @@
 """One polling cycle: discover → fetch new → dedup → store → pre-filter → score → deliver."""
 
+import json
 import logging
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import anthropic
 import httpx
@@ -14,6 +15,7 @@ from offers_agent.filters import reject_reason
 from offers_agent.models import Offer
 from offers_agent.scoring import Assessment, apply_rules, verdict_json
 from offers_agent.sources import Source
+from offers_agent.top_companies import top_company
 
 log = logging.getLogger(__name__)
 
@@ -194,6 +196,46 @@ def score_pending(
         else:
             stats.scored += 1
     return stats
+
+
+RECONSIDER_LOOKBACK = timedelta(days=7)
+
+
+def reconsider_top_companies(
+    conn: sqlite3.Connection, rates: dict[str, float], now: datetime | None = None
+) -> int:
+    """Re-apply the rules to recently rejected offers from top companies.
+
+    The stored assessment is reused (no LLM call), so offers rejected before a company
+    joined the list - or before the rule existed - are delivered if they now pass.
+    Returns how many offers were released for delivery.
+    """
+    since = (now or datetime.now(UTC)) - RECONSIDER_LOOKBACK
+    released = 0
+    for row in db.rule_rejected_since(conn, since):
+        if top_company(row["company"]) is None:
+            continue
+        data = json.loads(row["assessment"])
+        data.setdefault("main_stack", "other")  # assessments made before the field existed
+        assessment = Assessment.model_validate(data)
+        offer = db._row_to_offer(db.offer_with_sighting(conn, row["id"]))
+        verdict = apply_rules(assessment, offer, rates)
+        if verdict.reject_reason:
+            continue
+        db.save_score(
+            conn,
+            row["id"],
+            assessment=row["assessment"],
+            reject_reason=None,
+            raw_score=verdict.raw_score,
+            score=verdict.score,
+            hourly_min=verdict.hourly_min,
+            hourly_max=verdict.hourly_max,
+            labels=verdict.labels,
+            summary=verdict.summary,
+        )
+        released += 1
+    return released
 
 
 def deliver_pending(conn: sqlite3.Connection, send: Callable[[int, Offer], int]) -> int:

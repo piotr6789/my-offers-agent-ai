@@ -59,6 +59,7 @@ The candidate profile (CV summary without personal data) lives in the gitignored
 | Workload | Anything below full time (< 40 h/week, e.g. 0,5 / 0,75 / 0,8 / 0,9 FTE), no minimum (corrected 2026-11-30; earlier read as "max 3/4 FTE"). Explicit full time → rejected. **B2B without stated hours → rejected** (assumed full time; confirmed again 2026-11-30 — part-time offers are rarer, that is accepted). Full time with an explicit option of fewer hours → accepted. Part time is recognised in any form ("0,5 FTE", "pół etatu", "20 h/tydz.", "80 h/mies.", "10 MD/mies.", "2–3 dni w tygodniu", "part-time"…), converted to hours per week; the hours decide (0,8 FTE = 32 h → accepted, 1 FTE = 40 h → rejected). |
 | Rate | If stated: ≥ 80 PLN/h net B2B, any currency (NBP rate). Range counts by its upper bound. Month = 168 h, day = 8 h. If not stated: mid level or higher (junior/intern rejected). Years of experience ignored. |
 | Languages | Owner: Polish, English B2. English C1/C2 required → −15. Any other required language → rejected. |
+| Companies "not to be turned down" | For ~40 fast-growing product companies (ElevenLabs, Revolut, Anthropic, Stripe, JetBrains, Booksy, Docplanner, … — list in `src/offers_agent/top_companies.py`) **full time is accepted**; all other criteria still apply (B2B, technology fit, remote or Poznań hybrid, rate, level, language). Such offers carry "🏆 Firma nie do odrzucenia" and arrive in the normal flow (added 2026-12-02). |
 | Time zones, industries, company blacklist, non-compete | None. |
 | Scoring preferences | Bonus for part-time and flexible hours (LLM fit score). All technologies and domains weighted equally. |
 | Sound | Final score ≥ 80, outside quiet hours. |
@@ -95,6 +96,7 @@ technology, company, work mode / location, level, other. Reasons feed scoring ca
 | 18 | Foreign offers with 🌍 label and score penalty | ✅ | See behavioural rules |
 | 19 | Hybrid (Poznań) score penalty −15 | ✅ | See behavioural rules |
 | 20 | English C1/C2 requirement penalty −15 | ✅ | Other required languages → rejected |
+| 22 | Companies "not to be turned down" | ✅ 2026-12-02 | Workload rule lifted for a curated list of top companies; delivered in the normal flow with a 🏆 label; recently rejected offers from them are re-checked from the stored assessment (no LLM call) |
 | 21 | Daily "gems" (💎 perełki) with the 09:00 report | ✅ 2026-12-01 | 0–3 offers rejected by the criteria that could tempt the owner to change jobs: **B2B (the only hard condition)**, full time is fine, B2B rate ≥ 140 PLN/h (135–139 only if the model rates it 80+), main stack .NET (alone or with other tech), frontend, or AI/LLM developer; not Python-only, data/analytics, JVM; not junior, not pure DevOps, no other required language. Sent once each, silently, with status buttons |
 
 ## Volume risk

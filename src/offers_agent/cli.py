@@ -15,7 +15,13 @@ from offers_agent.http import PoliteClient
 from offers_agent.models import OfferStatus
 from offers_agent.notify.format import format_offer
 from offers_agent.notify.telegram import TelegramClient, TelegramError
-from offers_agent.pipeline import deliver_pending, poll_source, refresh_messages, score_pending
+from offers_agent.pipeline import (
+    deliver_pending,
+    poll_source,
+    reconsider_top_companies,
+    refresh_messages,
+    score_pending,
+)
 from offers_agent.rates import exchange_rates
 from offers_agent.scoring import Scorer
 from offers_agent.sources import ALL_SOURCES, EMAIL_SOURCES, build_sources, source_names
@@ -131,6 +137,9 @@ def _run_cycle(conn, sources, telegram: TelegramClient | None, scorer, settings)
     max_calls = settings.max_llm_calls_per_day
     score_stats = score_pending(conn, scorer.assess if scorer else None, rates, max_calls)
     log.info("%s", score_stats)
+    released = reconsider_top_companies(conn, rates)
+    if released:
+        log.info("released %d earlier rejected offer(s) from top companies", released)
 
     def send(offer_id: int, offer) -> int:
         extras = db.offer_extras(conn, offer_id)

@@ -146,6 +146,16 @@ because poller and bot write concurrently.
 
 Since stage 4, step 3 runs `dedup.find_match` before storing a new offer (see below).
 
+## Companies "not to be turned down" (`top_companies.py`)
+
+`TOP_COMPANIES` maps a display name to aliases in the normalized `dedup.company_key`
+form; an offer matches when its key equals an alias or starts with `"<alias> "` (aliases
+prefixed with `=` are ordinary words and match exactly only). In `apply_rules` a match
+adds "🏆 Firma nie do odrzucenia: <name>" and switches off the workload rule (full time
+and unstated workload); every other rule stays. Each cycle `reconsider_top_companies`
+re-applies the rules to offers rejected in the last 7 days whose company matches, reusing
+the stored assessment (no LLM call), so list edits take effect for recent offers too.
+
 ## Daily gems (`gems.py`)
 
 With the 09:00 report (first cycle after 09:00 Warsaw), `select_gems` looks at offers

@@ -21,6 +21,7 @@ import anthropic
 from pydantic import BaseModel, Field
 
 from offers_agent.models import Offer
+from offers_agent.top_companies import top_company
 from offers_agent.rates import MIN_HOURLY_PLN, hourly_pln
 
 log = logging.getLogger(__name__)
@@ -30,6 +31,7 @@ FOREIGN_PENALTY = 15
 HYBRID_PENALTY = 15
 ENGLISH_C1_PENALTY = 15
 MAX_OFFICE_DAYS_PER_MONTH = 2
+TOP_COMPANY_LABEL = "🏆 Firma nie do odrzucenia"
 HEADER_ONLY_LABEL = "📧 Tylko nagłówek z alertu — sprawdź wymiar, umowę i tryb pracy"
 FULL_TIME_HOURS_PER_WEEK = 40  # anything below a 40 h full-time job counts as part time
 # A rule-rejected offer is still delivered when the model flags it as worth showing
@@ -297,10 +299,15 @@ def apply_rules(a: Assessment | None, offer: Offer, rates: dict[str, float]) -> 
     needs_description = not offer.header_only
     if offer.header_only:
         v.labels.append(HEADER_ONLY_LABEL)
+    # Companies "not to be turned down": full time is fine there, all else still applies.
+    top = top_company(offer.company)
+    if top:
+        v.labels.append(f"{TOP_COMPANY_LABEL}: {top}")
+    workload_rule = needs_description and top is None
     rejects = [
         (needs_description and a.b2b_possible == "no", "brak umowy B2B"),
         (
-            needs_description and workload in ("full_time", "unspecified"),
+            workload_rule and workload in ("full_time", "unspecified"),
             "pełny etat / brak informacji o wymiarze",
         ),
         (best_rate is not None and best_rate < MIN_HOURLY_PLN, "stawka poniżej 80 PLN/h"),
@@ -326,7 +333,7 @@ def apply_rules(a: Assessment | None, offer: Offer, rates: dict[str, float]) -> 
     # The owner's rule: an offer that does not state its workload is cut. The model may
     # not lift that by guessing the hours "might be flexible" - only a stated workload
     # (full time with a concrete signal) can be an exception.
-    unstated_workload = needs_description and workload == "unspecified"
+    unstated_workload = workload_rule and workload == "unspecified"
     if violated and unstated_workload:
         v.reject_reason = violated
         return v

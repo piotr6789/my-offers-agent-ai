@@ -55,6 +55,7 @@ reason — re-open a decision only with new information.
 | 48 | 2026-12-01 | Bulldogjob: discovery from alert e-mails, data from its offer pages (JSON-LD), header only as fallback | A re-check showed offer pages are served (200) and allowed by robots.txt |
 | 49 | 2026-12-01 | Alert mailbox read-only (IMAP EXAMINE, BODY.PEEK) over "All Mail", progress tracked by IMAP UID per board | The owner reads alerts by hand too, so read/unread flags cannot be the agent's state; never changing the mailbox keeps it safe |
 | 50 | 2026-12-01 | Code guards on the workload rule: (a) "full time, fewer hours possible" counts only with a quoted fragment about hours / FTE / reduced workload — a choice of contract type (UoP/B2B) does not; (b) an unstated workload can never be lifted by the model's exception | Live offers slipped through: the model read "choose UoP or B2B" as negotiable hours and vetoed "hours not stated, may be flexible" — against the owner's rule that unstated workload is cut |
+| 51 | 2026-12-01 | Daily gems: up to 3 rejected offers per day proposed with the 09:00 report (B2B only hard condition; .NET / frontend / AI developer; 140+ PLN/h, 135+ when the model rates it 80+); the model classifies the role's main stack, code picks and ranks | Owner's request: full-time B2B offers that pay very well could still be worth changing jobs for. It is a separate, explicitly requested recommendation — regular delivery is still decided only by the criteria (decision 44) |
 
 ## Proposed, awaiting confirmation
 

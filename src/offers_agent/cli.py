@@ -9,7 +9,7 @@ from html import escape
 
 import httpx
 
-from offers_agent import bot, db, health, quiet
+from offers_agent import bot, db, gems, health, quiet
 from offers_agent.config import ConfigError, load_settings
 from offers_agent.http import PoliteClient
 from offers_agent.models import OfferStatus
@@ -161,6 +161,20 @@ def _run_cycle(conn, sources, telegram: TelegramClient | None, scorer, settings)
     _health_checks(conn, sources, telegram, score_stats if scorer else None, settings)
 
 
+def _send_gems(conn, telegram: TelegramClient, picked) -> None:
+    """Each gem as its own silent offer message with the usual status buttons."""
+    for gem in picked:
+        offer = db._row_to_offer(db.offer_with_sighting(conn, gem.offer_id))
+        extras = db.offer_extras(conn, gem.offer_id)
+        extras["score"] = extras.get("raw_score")  # rejected offers have no final score
+        text = gems.header(gem) + "\n" + format_offer(offer, extras)
+        message_id = telegram.send_message(
+            text, silent=True, buttons=bot.keyboard_for(gem.offer_id, OfferStatus.SHOWN)
+        )
+        db.mark_notified(conn, gem.offer_id, message_id)
+        db.mark_gem(conn, gem.offer_id)
+
+
 def _notifier(telegram: TelegramClient):
     def notify(text: str, silent: bool) -> None:
         telegram.send_message(text, silent=silent)
@@ -182,9 +196,15 @@ def _health_checks(conn, sources, telegram: TelegramClient, score_stats, setting
                 settings.llm_monthly_budget_usd,
                 settings.max_llm_calls_per_day,
             )
-        health.daily_report(
-            conn, notify, health.ReportContext(names, settings.llm_monthly_budget_usd)
-        )
+        if health.report_due(conn):
+            picked = gems.select_gems(conn)
+            health.daily_report(
+                conn,
+                notify,
+                health.ReportContext(names, settings.llm_monthly_budget_usd),
+                extra_lines=gems.report_lines(picked),
+            )
+            _send_gems(conn, telegram, picked)
     except TelegramError as exc:
         log.error("health notification failed: %s", exc)
 

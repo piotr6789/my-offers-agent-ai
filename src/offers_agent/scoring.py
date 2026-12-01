@@ -87,6 +87,16 @@ class Assessment(BaseModel):
             ".NET/Python). none: requires only technologies the candidate does not use."
         )
     )
+    main_stack: Literal["dotnet", "frontend", "ai_llm", "python", "jvm", "data", "other"] = Field(
+        description=(
+            "The role's main technology. dotnet: C#/.NET is the main backend, alone or with "
+            "other technologies (e.g. fullstack .NET + Angular/React). frontend: mainly "
+            "frontend (Angular/React/Vue/TypeScript). ai_llm: building AI/LLM features, "
+            "agents or ML models into products, in any language. python: Python backend or "
+            "scripting without an AI focus. jvm: Java/Kotlin/Scala. data: data engineering, "
+            "analytics, BI, data science reporting. other: anything else."
+        )
+    )
     pure_devops_or_infra: bool = Field(
         description="Role is DevOps/SRE/cloud-infrastructure without application development."
     )

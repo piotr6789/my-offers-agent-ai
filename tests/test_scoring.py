@@ -22,7 +22,7 @@ def assessment(**overrides) -> Assessment:
         english_level="b2", other_required_language=None, stack_fit="match",
         pure_devops_or_infra=False, fit_score=90, summary_pl="Pasuje.",
         worth_showing_anyway=False, exception_reason_pl=None,
-        hours_per_week=None, workload_evidence=None,
+        hours_per_week=None, workload_evidence=None, main_stack="dotnet",
     )
     data.update(overrides)
     return Assessment(**data)

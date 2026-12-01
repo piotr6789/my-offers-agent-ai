@@ -108,6 +108,7 @@ MIGRATIONS = [
     ("offers", "labels", "TEXT NOT NULL DEFAULT '[]'"),
     ("offers", "summary", "TEXT NOT NULL DEFAULT ''"),
     ("offers", "header_only", "INTEGER NOT NULL DEFAULT 0"),
+    ("offers", "gem_at", "TEXT"),
     ("source_state", "consecutive_failures", "INTEGER NOT NULL DEFAULT 0"),
     ("source_state", "last_new_at", "TEXT"),
 ]
@@ -445,6 +446,40 @@ def rejected_with_high_fit(
         """,
         (min_fit, since.isoformat(timespec="seconds"), limit),
     ).fetchall()
+
+
+def gem_candidates(
+    conn: sqlite3.Connection, since: datetime, min_hourly: float
+) -> list[sqlite3.Row]:
+    """Offers rejected by the owner's rules since `since`, with a known B2B rate of at
+    least `min_hourly` PLN/h, never sent before — raw material for the daily "gems"."""
+    return conn.execute(
+        """
+        SELECT * FROM offers
+        WHERE filter_reason LIKE 'llm:%' AND scored_at >= ? AND hourly_max >= ?
+          AND gem_at IS NULL AND notified_at IS NULL
+        ORDER BY id
+        """,
+        (since.isoformat(timespec="seconds"), min_hourly),
+    ).fetchall()
+
+
+def offer_with_sighting(conn: sqlite3.Connection, offer_id: int) -> sqlite3.Row:
+    """Offer row joined with its first sighting (source, external_id) for _row_to_offer."""
+    return conn.execute(
+        """
+        SELECT o.*, s.source, s.external_id
+        FROM offers o
+        JOIN sightings s ON s.id = (SELECT MIN(id) FROM sightings WHERE offer_id = o.id)
+        WHERE o.id = ?
+        """,
+        (offer_id,),
+    ).fetchone()
+
+
+def mark_gem(conn: sqlite3.Connection, offer_id: int) -> None:
+    with conn:
+        conn.execute("UPDATE offers SET gem_at = ? WHERE id = ?", (_now(), offer_id))
 
 
 def kv_get(conn: sqlite3.Connection, key: str) -> str | None:

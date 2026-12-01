@@ -14,7 +14,7 @@ Estimated total: 40–60 hours, working MVP after stage 2.
 | 7 | Health monitoring and failure alerts | ✅ done |
 | 7b | 24/7 run on the owner's PC (Docker Desktop, autostart); VPS later | ✅ running since 2026-11-30 |
 | 7c | Auto-deploy on merge to main (self-hosted runner) | ✅ done |
-| 8 | Weekly source ranking, feedback loop, later dashboard & analytics | ⬜ |
+| 8 | Weekly source ranking, feedback loop, later dashboard & analytics | ⏸ waiting for data (owner, 2026-12-02): after ~2–3 weeks / 100+ decisions; first cut = weekly source ranking + decision summary, then rule/score suggestions the owner approves; dashboard only if Telegram falls short |
 
 Parallel task: **source discovery** — research and rate candidate sources (offer volume,
 rate/contract data, ToS-compatible access, effort); owner picks MVP source.

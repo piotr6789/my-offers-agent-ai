@@ -66,7 +66,7 @@ def test_rejections(overrides, reason):
 
 def test_model_can_veto_a_rule_with_high_fit():
     v = verdict(
-        workload="unspecified", fit_score=82, worth_showing_anyway=True,
+        workload="full_time", fit_score=82, worth_showing_anyway=True,
         exception_reason_pl="Firma pisze o elastycznym modelu współpracy.",
     )
     assert v.reject_reason is None
@@ -75,9 +75,32 @@ def test_model_can_veto_a_rule_with_high_fit():
     assert v.score == 82
 
 
+def test_unstated_workload_cannot_be_vetoed():
+    v = verdict(
+        workload="unspecified", fit_score=90, worth_showing_anyway=True,
+        exception_reason_pl="Wymiar pracy nie jest podany, więc może okazać się elastyczny.",
+    )
+    assert v.reject_reason == "pełny etat / brak informacji o wymiarze"
+
+
+@pytest.mark.parametrize(
+    "evidence, expected",
+    [
+        ("A full-time contract with possibility to choose the form of employment (UoP/B2B)", True),
+        (None, True),  # "negotiable" without any quote -> unstated -> rejected
+        ("open to part-time candidates", False),
+        ("możliwa praca w mniejszym wymiarze godzin", False),
+        ("Elastyczny wymiar pracy", False),
+    ],
+)
+def test_negotiable_workload_needs_a_fragment_about_fewer_hours(evidence, expected):
+    v = verdict(workload="full_time_negotiable", workload_evidence=evidence)
+    assert (v.reject_reason is not None) is expected
+
+
 def test_veto_does_not_depend_on_fit_score():
     v = verdict(
-        workload="unspecified", fit_score=40, worth_showing_anyway=True,
+        workload="full_time", fit_score=40, worth_showing_anyway=True,
         exception_reason_pl="Wymiar godzin do uzgodnienia.",
     )
     assert v.reject_reason is None and v.score == 40
@@ -113,7 +136,7 @@ def test_vetoed_onsite_offer_is_labelled_and_penalized():
     ],
 )
 def test_hours_decide_the_workload(workload, hours, expected_reject):
-    v = verdict(workload=workload, hours_per_week=hours)
+    v = verdict(workload=workload, hours_per_week=hours, workload_evidence="open to part-time")
     assert (v.reject_reason is not None) is expected_reject
 
 
@@ -138,7 +161,7 @@ def test_unknowns_never_reject():
 
 
 def test_full_time_negotiable_and_open_stack_pass():
-    v = verdict(workload="full_time_negotiable", stack_fit="open")
+    v = verdict(workload="full_time_negotiable", stack_fit="open", workload_evidence="open to part-time")
     assert v.reject_reason is None
     assert "⏱ Pełny etat, możliwy niepełny" in v.labels
 

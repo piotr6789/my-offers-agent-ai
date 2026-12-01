@@ -11,6 +11,7 @@ such offers are delivered with an "exception" label instead of being dropped.
 
 import json
 import logging
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -45,7 +46,8 @@ class Assessment(BaseModel):
     workload: Literal["part_time", "full_time_negotiable", "full_time", "unspecified"] = Field(
         description=(
             "part_time: any workload below full time, however it is expressed. "
-            "full_time_negotiable: full time but the offer explicitly allows fewer hours. "
+            "full_time_negotiable: full time but the offer explicitly allows FEWER HOURS "
+            "(a choice of contract type such as UoP or B2B is not that). "
             "full_time: full time / 1 FTE / 40 h per week / 160-168 h per month. "
             "unspecified: workload not stated anywhere in the offer."
         )
@@ -135,6 +137,9 @@ or English, and fill workload, hours_per_week and workload_evidence:
 - board metadata "part_time" in contract types also means part time;
 - full time: "pełny etat", "full-time", "1 FTE", "40h/tydz.", "160 h/mies.", "8h dziennie";
 - negotiable: "możliwy niepełny wymiar", "open to part-time", "elastyczny wymiar godzin".
+  Only fewer hours count: "full-time contract, choose UoP or B2B", "forma współpracy do
+  wyboru" or flexible start/end times of the working day are NOT negotiable workload.
+  Without such a fragment to quote in workload_evidence, never answer full_time_negotiable.
 - Rate at least 80 PLN/h net B2B (any currency); without a rate, mid level or higher.
 - Remote, or hybrid in Poznan with at most 1-2 office days per month. No on-site work.
 - English up to B2 (C1+ is a minus); no other required foreign language.
@@ -146,7 +151,8 @@ candidate's attention (vague or negotiable terms, "rate open for experienced peo
 worth_showing_anyway=true and explain why in one Polish sentence that names the concrete
 signal from the offer text. Use it sparingly - not for offers that clearly and firmly
 break a criterion, and never just because the fit is good: the decision must rest on
-what the offer says, not on fit_score.
+what the offer says, not on fit_score. A workload that is simply not stated is never a
+reason for an exception ("may turn out flexible" is a guess, not a signal).
 
 Candidate profile:
 """
@@ -233,12 +239,26 @@ def _rate_range(a: Assessment, offer: Offer, rates: dict[str, float]):
     return hourly_pln(low, cur, unit, rates), hourly_pln(high, cur, unit, rates)
 
 
+# Words a fragment about a reduced or flexible number of hours contains.
+_NEGOTIABLE_EVIDENCE = re.compile(
+    r"part|niepełn|niepeln|mniejsz|wymiar|godzin|hour|\d\s*h\b|fte|etat|\bdni\b|days|\bmd\b|"
+    r"elastyczn\w* (?:wymiar|liczb|ilo)|flexible (?:hours|workload)|reduced",
+    re.I,
+)
+
+
 def effective_workload(a: Assessment) -> str:
     """The model's workload label, overridden by the hours it read when they are known.
 
     Hours decide: anything below 40 h/week is part time even if the model labelled it
     otherwise; 40 h or more is full time unless the offer explicitly allows fewer hours.
     """
+    if a.workload == "full_time_negotiable" and not _NEGOTIABLE_EVIDENCE.search(
+        a.workload_evidence or ""
+    ):
+        # "Negotiable" must rest on a quoted fragment about fewer hours; a choice of
+        # contract type (UoP/B2B) or nothing at all does not count.
+        return "full_time" if a.hours_per_week is not None or a.workload_evidence else "unspecified"
     if a.hours_per_week is None:
         return a.workload
     if a.hours_per_week < FULL_TIME_HOURS_PER_WEEK:
@@ -293,6 +313,13 @@ def apply_rules(a: Assessment | None, offer: Offer, rates: dict[str, float]) -> 
     ]
     # All broken rules, not just the first, so reviews show the full picture.
     violated = "; ".join(reason for hit, reason in rejects if hit)
+    # The owner's rule: an offer that does not state its workload is cut. The model may
+    # not lift that by guessing the hours "might be flexible" - only a stated workload
+    # (full time with a concrete signal) can be an exception.
+    unstated_workload = needs_description and workload == "unspecified"
+    if violated and unstated_workload:
+        v.reject_reason = violated
+        return v
     if violated:
         # The veto rests on a concrete reason from the offer, never on the fit score.
         if not (a.worth_showing_anyway and (a.exception_reason_pl or "").strip()):

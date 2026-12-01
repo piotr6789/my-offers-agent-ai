@@ -17,8 +17,8 @@ endpoints disallowed in robots.txt (e.g. `/api/`). Sites that block plain HTTP g
 | **nofluffjobs.com** | IT | offers (`/pl/job/...`) allowed, `/api/` + `/posting/` disallowed | ✅ 200 | ✅ very rich: `employmentType` (e.g. CONTRACTOR), salary incl. per-day, skills, seniority, location | category listing pages (20 offers/page), no sitemap in robots | **Fetcher #2** |
 | **solid.jobs** | IT | everything allowed | ✅ 200 | ✅ `employmentType`, salary, skills, experience | `sitemap-offers.xml` (~3.8k, `lastmod`) | **Fetcher #3** — ToS has no scraping clause |
 | theprotocol.it | IT | allowed | ❌ 403 (anti-bot) | — | — | Email alerts |
-| pracuj.pl | general (big IT section) | offers allowed | ❌ 403 (anti-bot) | — | — | Email alerts — ✅ set up |
-| bulldogjob.pl | IT | mostly allowed (`/feeds` disallowed) | ❌ 403 (anti-bot) | — | — | Email alerts — ✅ set up |
+| pracuj.pl | general (big IT section) | offers allowed | ❌ 403 (Cloudflare, re-checked 2026-12-01) | — | — | **Email alerts, header only** |
+| bulldogjob.pl | IT | mostly allowed (`/feeds` disallowed); `/companies/jobs/` allowed | ✅ 200 on offer pages (re-checked 2026-12-01; was 403) | ✅ JobPosting JSON-LD | none used | **Email alerts for discovery + offer page fetch** (full description) |
 | useme.com | freelance | `/pl/jobs/` allowed, crawl-delay 10 | ❌ 403 (anti-bot) | — | — | **Skipped** — no offer alerts available to the owner |
 | 4programmers.net/Praca | IT community | allowed | ❌ 403 (anti-bot) | — | — | Low priority |
 | pl.indeed.com | general | heavy restrictions | anti-bot | — | — | Email alerts |
@@ -73,22 +73,26 @@ each board's **email alerts** to the dedicated Gmail; the IMAP reader (stage 6) 
 
 ## Email-alert sources (all delivered to the dedicated Gmail)
 
-| Source | Status | Configuration |
-|---|---|---|
-| LinkedIn | ✅ | 3 alerts — see `ARCHITECTURE.md` |
-| pracuj.pl | ✅ | Saved search with notifications on; email channel and first email to confirm |
-| bulldogjob.pl | ✅ | Alert set up |
-| theprotocol.it | ✅ | Alert set up |
-| pl.indeed.com | ✅ | Alert set up |
-| inhire.io | ✅ | Email notifications on; profile hidden from companies, current employer blocked if possible |
-| useme.com | ❌ skipped | No offer alerts |
+| Source | Alert set up | Parser (`sources/email_alerts.py`) | Offer data |
+|---|---|---|---|
+| LinkedIn | ✅ 3 alerts — see `ARCHITECTURE.md` | ✅ `linkedin` (job alerts and "job expiring / recommended" e-mails) | **Header only**: title, company, place. Offer pages exist but robots.txt forbids any automated access ("strictly prohibited") — never fetched |
+| pracuj.pl | ✅ saved searches, daily e-mail ~05:10 | ✅ `pracuj` ("Oferty na które czekasz") | **Header only**: title, company, place, salary when shown ("netto (+ VAT) / godz." → B2B hourly; "brutto" → employment). Pages: Cloudflare 403 |
+| bulldogjob.pl | ✅ | ✅ `bulldogjob` ("New match") | **Full**: tracked links (`email.bulldogjob.com/CL0/…`) are decoded and the offer page's JSON-LD is fetched; the header is used only if that fails |
+| theprotocol.it | ✅ | ⏳ no alert e-mail yet (only the Google sign-in notice) | — |
+| pl.indeed.com | ✅ | ⏳ only "alert activated" e-mails so far | — |
+| inhire.io | ✅ | ⏳ only the welcome e-mail so far | — |
+| useme.com | ❌ skipped | — | No offer alerts |
 
 Account rules for every board: registered with the dedicated Gmail, CV not uploaded,
-profile hidden from employers, marketing consents off. The email parser per board will
-be built from real alert emails once they arrive (stage 6).
+profile hidden from employers, marketing consents off. Parsers are written from real
+alert e-mails; pending ones are added when their first alert arrives.
+
+Header-only offers are delivered with the label "📧 Tylko nagłówek z alertu" and are not
+rejected for workload / contract / work mode (decision 47). When the same job is also on
+a board with a description, deduplication links them.
 
 ## Open items
 
 - Terms of service for justjoin.it and nofluffjobs.com could not be fetched automatically
   (JS-rendered / connection closed); read them manually before going to production.
-- Owner: confirm that pracuj.pl sends email.
+- ~~Owner: confirm that pracuj.pl sends email.~~ Confirmed 2026-12-01 (daily alert e-mails).

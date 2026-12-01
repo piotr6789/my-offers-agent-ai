@@ -21,6 +21,12 @@ class Settings:
     profile_path: Path = Path("profile/profile.md")
     max_llm_calls_per_day: int = 500
     llm_monthly_budget_usd: float = 10.0
+    gmail_address: str = ""
+    gmail_app_password: str = ""
+
+    @property
+    def email_alerts_enabled(self) -> bool:
+        return bool(self.gmail_address and self.gmail_app_password)
 
     def require(self, *names: str) -> None:
         missing = [n for n in names if not getattr(self, n)]
@@ -41,4 +47,6 @@ def load_settings(env_file: Path | None = None) -> Settings:
         profile_path=Path(os.getenv("PROFILE_PATH", "profile/profile.md")),
         max_llm_calls_per_day=int(os.getenv("MAX_LLM_CALLS_PER_DAY", "500")),
         llm_monthly_budget_usd=float(os.getenv("LLM_MONTHLY_BUDGET_USD", "10")),
+        gmail_address=os.getenv("GMAIL_ADDRESS", "").strip(),
+        gmail_app_password=os.getenv("GMAIL_APP_PASSWORD", "").strip(),
     )

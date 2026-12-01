@@ -18,7 +18,7 @@ from offers_agent.notify.telegram import TelegramClient, TelegramError
 from offers_agent.pipeline import deliver_pending, poll_source, refresh_messages, score_pending
 from offers_agent.rates import exchange_rates
 from offers_agent.scoring import Scorer
-from offers_agent.sources import ALL_SOURCES
+from offers_agent.sources import ALL_SOURCES, EMAIL_SOURCES, build_sources, source_names
 
 log = logging.getLogger("offers_agent")
 
@@ -211,10 +211,12 @@ def cmd_poll(args: argparse.Namespace) -> int:
         telegram = TelegramClient(settings.telegram_bot_token, settings.telegram_chat_id)
     # --no-notify stores offers only: no Telegram and no (paid) LLM scoring.
     scorer = make_scorer(settings) if telegram else None
-    names = args.source or list(ALL_SOURCES)
+    names = args.source or source_names(settings)
     client = PoliteClient(delay=args.delay)
-    sources = [ALL_SOURCES[name](client) for name in names]
     conn = db.connect(settings.db_path)
+    sources = build_sources(names, settings, client, conn)
+    if not settings.email_alerts_enabled:
+        log.warning("GMAIL_ADDRESS / GMAIL_APP_PASSWORD not set: e-mail alerts are skipped")
     if scorer is not None:
         scorer.on_usage = lambda model, usage: health.record_llm_usage(conn, model, usage)
     notify = _notifier(telegram) if telegram else None
@@ -266,7 +268,7 @@ def cmd_health(args: argparse.Namespace) -> int:
     conn = db.connect(settings.db_path)
     try:
         if args.report:
-            names = list(ALL_SOURCES)
+            names = source_names(settings)
             print(health.build_report(
                 conn, health.ReportContext(names, settings.llm_monthly_budget_usd)
             ))
@@ -296,7 +298,7 @@ def main(argv: list[str] | None = None) -> int:
 
     poll = sub.add_parser("poll", help="fetch new offers and deliver them to Telegram")
     poll.add_argument(
-        "--source", action="append", choices=sorted(ALL_SOURCES), help="limit to a source"
+        "--source", action="append", choices=sorted([*ALL_SOURCES, *EMAIL_SOURCES]), help="limit to a source"
     )
     poll.add_argument("--no-notify", action="store_true", help="store only, send nothing")
     poll.add_argument("--loop", action="store_true", help="repeat forever")

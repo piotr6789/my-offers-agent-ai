@@ -107,6 +107,7 @@ MIGRATIONS = [
     ("offers", "hourly_max", "REAL"),
     ("offers", "labels", "TEXT NOT NULL DEFAULT '[]'"),
     ("offers", "summary", "TEXT NOT NULL DEFAULT ''"),
+    ("offers", "header_only", "INTEGER NOT NULL DEFAULT 0"),
     ("source_state", "consecutive_failures", "INTEGER NOT NULL DEFAULT 0"),
     ("source_state", "last_new_at", "TEXT"),
 ]
@@ -164,8 +165,8 @@ def add_offer(
                                 is_foreign, contract_types, rate_min, rate_max,
                                 rate_currency, rate_unit, published_at, first_seen_at,
                                 status, company_key, title_key, possible_duplicate_of,
-                                repost_of)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                repost_of, header_only)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 offer.title,
@@ -187,6 +188,7 @@ def add_offer(
                 title_key,
                 possible_duplicate_of,
                 repost_of,
+                int(offer.header_only),
             ),
         )
         offer_id = cur.lastrowid
@@ -296,6 +298,11 @@ def activity_since(conn: sqlite3.Connection, since: datetime) -> dict:
         {"ts": ts},
     ).fetchone()
     return {"sources": per_source, **dict(totals)}
+
+
+def is_header_only(conn: sqlite3.Connection, offer_id: int) -> bool:
+    row = conn.execute("SELECT header_only FROM offers WHERE id = ?", (offer_id,)).fetchone()
+    return bool(row and row["header_only"])
 
 
 def set_filter_reason(conn: sqlite3.Connection, offer_id: int, reason: str) -> None:
@@ -476,6 +483,7 @@ def _row_to_offer(row: sqlite3.Row) -> Offer:
         rate_currency=row["rate_currency"],
         rate_unit=row["rate_unit"],
         published_at=datetime.fromisoformat(row["published_at"]) if row["published_at"] else None,
+        header_only=bool(row["header_only"]) if "header_only" in row.keys() else False,
     )
 
 

@@ -47,12 +47,12 @@ def poll_source(
     backfill_keys(conn)
     urls = list(dict.fromkeys(source.discover()))  # sitemaps may repeat URLs
     stats.listed = len(urls)
-    if not urls:
+    if not urls and source.empty_listing_is_error:
         # A board never has zero offers: the page layout or sitemap probably changed.
         db.record_poll(conn, source.name, error="listing returned no offers")
         return stats
 
-    if not db.is_baselined(conn, source.name):
+    if not db.is_baselined(conn, source.name) and source.baseline_on_first_run:
         # First run: remember everything currently listed without delivering it.
         db.mark_seen(conn, source.name, urls)
         db.record_poll(conn, source.name, baselined=True)
@@ -74,6 +74,13 @@ def poll_source(
         if offer is None or db.find_offer_id(conn, offer.source, offer.external_id):
             continue
         match = dedup.find_match(conn, offer)
+        if (
+            match and match.kind == "duplicate"
+            and not offer.header_only and db.is_header_only(conn, match.offer_id)
+        ):
+            # The known copy came from an alert header only; this one has a description,
+            # so it is stored and scored on its own, linked as a possible duplicate.
+            match = dedup.Match("possible", match.offer_id, match.score)
         if match and match.kind == "duplicate":
             db.add_sighting(conn, match.offer_id, offer)
             stats.duplicates += 1
@@ -95,7 +102,10 @@ def poll_source(
     error = None
     if new_urls and stats.fetched == 0:
         error = f"all {stats.failed} offer fetches failed"
-    db.record_poll(conn, source.name, error=error, new=stats.fetched)
+    # Sources without a baseline (e-mail alerts) start their health clock here.
+    first_poll = not db.is_baselined(conn, source.name)
+    db.record_poll(conn, source.name, error=error, new=stats.fetched, baselined=first_poll)
+    source.poll_finished()
     return stats
 
 

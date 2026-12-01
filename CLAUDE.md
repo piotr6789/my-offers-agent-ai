@@ -10,8 +10,10 @@ clearly violate critical criteria, scores the rest with an LLM (informational on
 pushes them to Telegram in the order they were found. The owner decides and applies
 manually; the agent only records the status the owner reports via Telegram buttons.
 
-Status: **stages 0–5 and 7 done** — running 24/7 in Docker on the owner's private PC since
-2026-11-30 (see `docs/SETUP.md`); next: email alerts (stage 6), VPS later. Direct sources
+Status: **stages 0–5 and 7 done, stage 6 in progress** (e-mail alerts: LinkedIn, pracuj.pl,
+bulldogjob live; theprotocol, Indeed, inhire wait for their first alert e-mails) — running
+24/7 in Docker on the owner's private laptop since 2026-11-30 (see `docs/SETUP.md`); VPS
+later. Direct sources
 justjoin.it, nofluffjobs.com, solid.jobs are polled, deduplicated, pre-filtered, scored by
 Claude (facts extracted by the LLM, decisions made by code rules from the owner's
 criteria) and delivered to Telegram with status buttons, sound for 80+ outside quiet
@@ -52,6 +54,7 @@ later polls fetch and deliver only URLs not seen before.
 | `src/offers_agent/notify/format.py` | Offer → Telegram HTML message |
 | `src/offers_agent/http.py` | `PoliteClient`: honest user agent, delay between requests |
 | `src/offers_agent/sources/` | `Source` interface, JSON-LD + sitemap helpers, one module per site |
+| `src/offers_agent/sources/email_alerts.py` | Gmail IMAP (read-only) + parsers for alert e-mails: LinkedIn, pracuj.pl (header only), bulldogjob (page fetch) |
 | `src/offers_agent/dedup.py` | Company/title keys, title similarity, duplicate / possible / repost matching |
 | `src/offers_agent/filters.py` | Cheap pre-filter before the LLM (non-dev titles, junior w/o rate, low B2B rate); stack keywords for display |
 | `src/offers_agent/scoring.py` | `Assessment` schema, `Scorer` (Claude structured output), `apply_rules` (owner's criteria → reject / penalties / labels) |

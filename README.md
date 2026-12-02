@@ -53,7 +53,7 @@ automatically on every merge to `main`.
 | 2. Telegram workflow | Status buttons, skip reasons, undo, `/zapisane` `/aplikowane` `/statystyki` | Done |
 | 3. Deduplication | Canonical URLs, company/title keys, fuzzy titles, reposts, "also on" | Done |
 | 4. LLM scoring | Claude structured output, owner's rules, penalties, labels, model veto, weekly review | Done |
-| 5. E-mail alert sources | LinkedIn, pracuj.pl, bulldogjob live; theprotocol, Indeed, inhire pending | In progress |
+| 5. E-mail alert sources | LinkedIn, pracuj.pl, bulldogjob, theprotocol, Indeed live; inhire pending | In progress |
 | 6. Operations | Health alerts, watchdog, daily report, cost tracking, CI/CD to the local machine | Done |
 | 7. Recommendations | Daily "gems", companies "not to be turned down" | Done |
 | 8. Feedback loop | Weekly source ranking, learning from decisions, dashboard | Planned |
@@ -127,7 +127,8 @@ More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md),
 | bulldogjob.pl | Discovered from alert e-mails, offer page JSON-LD | Full |
 | pracuj.pl | Alert e-mails (pages behind anti-bot) | Header + salary |
 | LinkedIn | Alert e-mails (automated access forbidden) | Header |
-| theprotocol.it, Indeed, inhire.io | Alert e-mails | Parsers added when alerts arrive |
+| theprotocol.it, Indeed | Alert e-mails | Live (header only) |
+| inhire.io | Alert e-mails | Parser added when its first alert arrives |
 
 Research, `robots.txt` findings and verdicts for 19 boards: [`docs/SOURCES.md`](docs/SOURCES.md).
 

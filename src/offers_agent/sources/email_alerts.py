@@ -282,6 +282,135 @@ def parse_bulldogjob(msg: EmailMessage) -> list[Offer]:
     return list(offers.values())
 
 
+_PROTOCOL_JOB = re.compile(r"(https://theprotocol\.it/szczegoly/praca/[^?\"#]*,oferta,([0-9a-f-]+))")
+_PROTOCOL_SALARY = re.compile(
+    r"^(?:(?P<prefix>od|maks\.|do)\s+)?(?P<min>\d[\d\s]*)(?:\s*[-–]\s*(?P<max>\d[\d\s]*))?\s*zł"
+    r"\s*/\s*(?P<unit>godz|mies|dzień|dzien|rok)",
+    re.I,
+)
+
+
+def _protocol_salary(text: str) -> dict | None:
+    """"maks. 180 zł / godz." (only the top is shown), "120 - 160 zł / godz.", "od 100 zł / mies."."""
+    m = _PROTOCOL_SALARY.search(text.replace("\xa0", " ").strip())
+    if not m:
+        return None
+    first = float(re.sub(r"\s", "", m["min"]))
+    second = float(re.sub(r"\s", "", m["max"])) if m["max"] else None
+    prefix = (m["prefix"] or "").lower()
+    if prefix in ("maks.", "do"):
+        low, high = None, first
+    elif prefix == "od":
+        low, high = first, None
+    else:
+        low, high = first, second if second is not None else first
+    return {
+        "rate_min": low,
+        "rate_max": high,
+        "rate_currency": "PLN",
+        "rate_unit": _PRACUJ_UNITS[m["unit"].lower()],
+    }
+
+
+def parse_theprotocol(msg: EmailMessage) -> list[Offer]:
+    """"Nowe oferty dla obserwowanego wyszukiwania": per offer all links point at the same
+    URL: title, optional salary (class "salary_color"), then "Company - City, District".
+    The "Inne oferty wybrane dla Ciebie" section has the same layout."""
+    order: list[str] = []
+    urls: dict[str, str] = {}
+    linked: dict[str, list[Token]] = {}
+    for token in html_tokens(message_html(msg)):
+        match = _PROTOCOL_JOB.search(token.href or "")
+        if not match:
+            continue
+        job_id = match.group(2)
+        if job_id not in urls:
+            order.append(job_id)
+            urls[job_id] = match.group(1)
+            linked[job_id] = []
+        linked[job_id].append(token)
+    offers = []
+    for job_id in order:
+        tokens = linked[job_id]
+        title = tokens[0].text
+        salary_token = next((t for t in tokens[1:] if _protocol_salary(t.text)), None)
+        rest = [t for t in tokens[1:] if t is not salary_token]
+        company, _, location = (rest[-1].text if rest else "").rpartition(" - ")
+        if not company:  # no " - " separator: the whole text is the company
+            company, location = location, ""
+        offers.append(_header_offer(
+            "theprotocol", job_id, urls[job_id], title, company, location,
+            **(_protocol_salary(salary_token.text) if salary_token else {}),
+        ))
+    return offers
+
+
+_INDEED_JOB = re.compile(r"indeed\.com/(?:rc/clk(?:/dl)?|viewjob|pagead/clk)\?(?:[^\"#]*&)?jk=([0-9a-f]+)")
+_INDEED_SALARY = re.compile(
+    r"^(?:(?P<prefix>od|do)\s+)?(?P<min>\d[\d\s]*)(?:\s*[-–]\s*(?P<max>\d[\d\s]*))?\s*(?:PLN|zł)\s*"
+    r"(?:za\s+(?P<unit>godzinę|godzine|miesiąc|miesiac|dzień|dzien|rok)|(?P<adv>godzinowo|miesięcznie|"
+    r"miesiecznie|dziennie|rocznie))",
+    re.I,
+)
+_INDEED_UNITS = {
+    "godzinę": "hour", "godzine": "hour", "godzinowo": "hour",
+    "miesiąc": "month", "miesiac": "month", "miesięcznie": "month", "miesiecznie": "month",
+    "dzień": "day", "dzien": "day", "dziennie": "day",
+    "rok": "year", "rocznie": "year",
+}
+# Lines under the title that are neither the company nor the place.
+_INDEED_NOISE = re.compile(r"temu$|przed chwil|^dodano|^dzisiaj|^wczoraj|aktywnie|łatwa|latwa|^nowa$", re.I)
+
+
+def _indeed_salary(text: str) -> dict | None:
+    """"150-160 PLN za godzinę", "15 000 PLN miesięcznie", "Od 12 000 PLN za miesiąc".
+    Indeed shows its own estimate when the employer gives no salary, so it can be a guess."""
+    m = _INDEED_SALARY.search(text.replace("\xa0", " ").strip())
+    if not m:
+        return None
+    first = float(re.sub(r"\s", "", m["min"]))
+    second = float(re.sub(r"\s", "", m["max"])) if m["max"] else None
+    prefix = (m["prefix"] or "").lower()
+    if prefix == "do":
+        low, high = None, first
+    elif prefix == "od":
+        low, high = first, None
+    else:
+        low, high = first, second if second is not None else first
+    return {
+        "rate_min": low,
+        "rate_max": high,
+        "rate_currency": "PLN",
+        "rate_unit": _INDEED_UNITS[(m["unit"] or m["adv"]).lower()],
+    }
+
+
+def parse_indeed(msg: EmailMessage) -> list[Offer]:
+    """Job Alert: title linked to .../rc/clk?jk=<id>, then plain lines: company, place,
+    optional salary, "Dodano ...". ("Alert activated" e-mails list sample offers behind
+    opaque tracking links without an id - those are skipped.)"""
+    tokens = html_tokens(message_html(msg))
+    offers: dict[str, Offer] = {}
+    for i, token in enumerate(tokens):
+        match = _INDEED_JOB.search(token.href or "")
+        if not match or match.group(1) in offers:
+            continue
+        details = []
+        for nxt in tokens[i + 1:i + 7]:
+            if nxt.href is not None:
+                break
+            details.append(nxt.text.lstrip("- ").strip())
+        salary_text = next((d for d in details if _indeed_salary(d)), None)
+        plain = [d for d in details if d and d != salary_text and not _INDEED_NOISE.search(d)]
+        job_id = match.group(1)
+        offers[job_id] = _header_offer(
+            "indeed", job_id, f"https://pl.indeed.com/viewjob?jk={job_id}", token.text,
+            plain[0] if plain else "", plain[1] if len(plain) > 1 else "",
+            **(_indeed_salary(salary_text) if salary_text else {}),
+        )
+    return list(offers.values())
+
+
 # --- sources ---------------------------------------------------------------------------
 
 class EmailAlertSource(Source):
@@ -368,6 +497,19 @@ class BulldogJobAlerts(EmailAlertSource):
         return offer
 
 
+class TheProtocolAlerts(EmailAlertSource):
+    name = "theprotocol"
+    senders = ("theprotocol.it",)
+    parse = staticmethod(parse_theprotocol)
+
+
+class IndeedAlerts(EmailAlertSource):
+    name = "indeed"
+    senders = ("indeed.com",)
+    parse = staticmethod(parse_indeed)
+
+
 EMAIL_SOURCES: dict[str, type[EmailAlertSource]] = {
-    cls.name: cls for cls in (LinkedInAlerts, PracujAlerts, BulldogJobAlerts)
+    cls.name: cls
+    for cls in (LinkedInAlerts, PracujAlerts, BulldogJobAlerts, TheProtocolAlerts, IndeedAlerts)
 }

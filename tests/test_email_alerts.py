@@ -15,8 +15,10 @@ from offers_agent.sources.email_alerts import (
     LinkedInAlerts,
     PracujAlerts,
     parse_bulldogjob,
+    parse_indeed,
     parse_linkedin,
     parse_pracuj,
+    parse_theprotocol,
 )
 from tests.test_scoring import assessment
 
@@ -86,6 +88,44 @@ BULLDOG_HTML = """
 </body></html>
 """
 
+PROTOCOL_HTML = """
+<html><body>
+<div class="primary_color">Nowe oferty dla obserwowanego wyszukiwania</div>
+<a href="https://theprotocol.it/szczegoly/praca/data-architect-warszawa,oferta,01000000-aaaa-0001?utm_source=jobalert" class="primary_blue_color">Data Architect</a>
+<a href="https://theprotocol.it/szczegoly/praca/data-architect-warszawa,oferta,01000000-aaaa-0001?utm_source=jobalert" class="primary_color">Acme Sp. z o.o. Sp. k. - Warszawa, Śródmieście</a>
+<a href="https://theprotocol.it/szczegoly/praca/ai-builder-warszawa,oferta,01000000-aaaa-0002?utm_source=jobalert" class="primary_blue_color">AI Product Builder</a>
+<a href="https://theprotocol.it/szczegoly/praca/ai-builder-warszawa,oferta,01000000-aaaa-0002?utm_source=jobalert" class="salary_color">maks. 180 zł / godz.</a>
+<a href="https://theprotocol.it/szczegoly/praca/ai-builder-warszawa,oferta,01000000-aaaa-0002?utm_source=jobalert" class="primary_color">Beta Resources sp. z o.o. - Warszawa</a>
+<div class="primary_color">Inne oferty wybrane dla Ciebie</div>
+<a href="https://theprotocol.it/szczegoly/praca/admin-poznan,oferta,01000000-aaaa-0003?sug=ja_offer_bd_1" class="primary_blue_color">Administrator IT</a>
+<a href="https://theprotocol.it/szczegoly/praca/admin-poznan,oferta,01000000-aaaa-0003?sug=ja_offer_bd_1" class="salary_color">120 - 160 zł / godz.</a>
+<a href="https://theprotocol.it/szczegoly/praca/admin-poznan,oferta,01000000-aaaa-0003?sug=ja_offer_bd_1" class="primary_color">B2B.NET S.A. - Poznań</a>
+<a href="https://theprotocol.it/praca?utm_source=jobalert">Więcej ofert</a>
+<a href="https://theprotocol.it/account/saved-searches">przejdź do konta</a>
+</body></html>
+"""
+
+INDEED_HTML = """
+<html><body>
+<a href="https://cts.indeed.com/v3/abc">Szukaj ofert pracy</a>
+<h2>2 nowe oferty pracy: programista</h2>
+<table>
+ <tr><td><a href="https://pl.indeed.com/rc/clk/dl?jk=61abe450c34bc928&amp;from=ja&amp;qd=xyz" class="strong-text-link">Senior IT Architect</a>
+     <div>SCALO</div><div>Warszawa, mazowieckie</div><div>150-160 PLN za godzinę</div><div>Dodano przed chwilą</div></td></tr>
+ <tr><td><a href="https://pl.indeed.com/rc/clk/dl?jk=0123456789abcdef&amp;from=ja&amp;qd=xyz" class="strong-text-link">Junior Developer</a>
+     <div>Gamma</div><div>Poznań, wielkopolskie</div><div>2 dni temu</div></td></tr>
+</table>
+<a href="https://pl.indeed.com/jobs?q=programista&amp;from=ja">Przeglądaj wszystkie oferty</a>
+</body></html>
+"""
+
+INDEED_ACTIVATED_HTML = """
+<html><body><p>Twoje powiadomienie jest aktywne</p>
+<a href="https://engage.indeed.com/f/a/opaque-token~~/AAR9hBA~/xyz">Lead Power Platform Developer</a>
+<div>Commoditech</div><div>- Warszawa, mazowieckie</div>
+</body></html>
+"""
+
 
 # --- parsers -------------------------------------------------------------------------------
 
@@ -129,9 +169,44 @@ def test_parse_bulldogjob():
     )
 
 
+def test_parse_theprotocol():
+    offers = parse_theprotocol(mail(PROTOCOL_HTML))
+    assert [(o.external_id, o.title, o.company, o.location) for o in offers] == [
+        ("01000000-aaaa-0001", "Data Architect", "Acme Sp. z o.o. Sp. k.", "Warszawa, Śródmieście"),
+        ("01000000-aaaa-0002", "AI Product Builder", "Beta Resources sp. z o.o.", "Warszawa"),
+        ("01000000-aaaa-0003", "Administrator IT", "B2B.NET S.A.", "Poznań"),
+    ]
+    plain, capped, ranged = offers
+    assert plain.url == "https://theprotocol.it/szczegoly/praca/data-architect-warszawa,oferta,01000000-aaaa-0001"
+    assert plain.rate_min is None and plain.rate_max is None and plain.header_only
+    # "maks." shows only the top of the range: no minimum may be invented
+    assert (capped.rate_min, capped.rate_max, capped.rate_unit) == (None, 180, "hour")
+    assert (ranged.rate_min, ranged.rate_max, ranged.rate_unit) == (120, 160, "hour")
+
+
+def test_parse_indeed():
+    offers = parse_indeed(mail(INDEED_HTML))
+    assert [(o.external_id, o.title, o.company, o.location) for o in offers] == [
+        ("61abe450c34bc928", "Senior IT Architect", "SCALO", "Warszawa, mazowieckie"),
+        ("0123456789abcdef", "Junior Developer", "Gamma", "Poznań, wielkopolskie"),
+    ]
+    first, second = offers
+    assert first.url == "https://pl.indeed.com/viewjob?jk=61abe450c34bc928"
+    assert (first.rate_min, first.rate_max, first.rate_unit) == (150, 160, "hour")
+    assert second.rate_min is None and all(o.header_only for o in offers)
+
+
+def test_indeed_activation_email_has_no_offers():
+    # sample offers there sit behind opaque tracking links without an offer id
+    assert parse_indeed(mail(INDEED_ACTIVATED_HTML)) == []
+
+
 def test_non_alert_email_gives_no_offers():
     welcome = mail("<p>Witamy w serwisie!</p><a href='https://example.com'>Zaloguj</a>")
-    assert parse_linkedin(welcome) == parse_pracuj(welcome) == parse_bulldogjob(welcome) == []
+    assert (
+        parse_linkedin(welcome) == parse_pracuj(welcome) == parse_bulldogjob(welcome)
+        == parse_theprotocol(welcome) == parse_indeed(welcome) == []
+    )
 
 
 # --- sources --------------------------------------------------------------------------------

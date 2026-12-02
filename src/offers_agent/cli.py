@@ -291,6 +291,14 @@ def cmd_bot(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_metrics(args: argparse.Namespace) -> int:
+    """Serve Prometheus metrics read from the database (for the monitoring hub)."""
+    from offers_agent import metrics
+
+    metrics.serve(load_settings().db_path, args.port)
+    return 0
+
+
 def cmd_health(args: argparse.Namespace) -> int:
     """Exit 0 when the poller finished a cycle recently (Docker healthcheck), else 1."""
     settings = load_settings()
@@ -336,6 +344,10 @@ def main(argv: list[str] | None = None) -> int:
     poll.set_defaults(func=cmd_poll)
 
     sub.add_parser("bot", help="handle Telegram buttons and commands").set_defaults(func=cmd_bot)
+
+    mt = sub.add_parser("metrics", help="serve Prometheus metrics read from the database")
+    mt.add_argument("--port", type=int, default=9101, help="port of /metrics")
+    mt.set_defaults(func=cmd_metrics)
 
     hc = sub.add_parser("health", help="exit 1 if the poller stopped finishing cycles")
     hc.add_argument("--report", action="store_true", help="also print the status report")

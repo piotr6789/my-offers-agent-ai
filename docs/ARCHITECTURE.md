@@ -197,6 +197,30 @@ rule-rejected / delivered / waiting offers, Claude calls and cost (today, month,
 open alerts. `offers-agent health` exits 1 when the poller is stalled (Docker healthcheck;
 `--report` prints the report).
 
+## Central monitoring (`metrics.py`, hub: github.com/piotr6789/my-monitoring)
+
+Besides its own Telegram alerts (stage 7) the agent is plugged into the owner's central
+monitoring hub: one Prometheus, Loki and Grafana shared by all of the owner's apps.
+
+- **Exporter:** a third container, `metrics` (`offers-agent metrics`, port 9101), serves
+  `/metrics`. It opens the SQLite database **read-only at scrape time**, so it needs no hooks in
+  the poller or the bot, survives their restarts and can never change the data. The agent does not
+  depend on it (nor on the hub).
+- **What it exposes:** counts, states and timestamps only - never titles, companies, URLs or skip
+  reasons. Poller (`offers_agent_last_cycle_timestamp_seconds`, `..._poll_interval_minutes`,
+  `..._cycle_failures`, `..._open_alerts`), per source (`..._source_consecutive_failures`,
+  `..._source_last_poll_timestamp_seconds`, `..._source_last_new_timestamp_seconds`,
+  `..._sightings_total`), pipeline (`..._offers_stored_total`, `..._offers_delivered_total`,
+  `..._offers_filtered_total`, `..._offers_waiting`, `..._offers{status}`), owner decisions
+  (`..._decisions_total{status}`), Claude usage (`..._llm_cost_usd{period}`,
+  `..._llm_calls_today`) and `..._metrics_up` (0 when the database cannot be read).
+- **Wiring:** the `metrics` container joins the shared Docker network `monitoring` under the alias
+  `offers-agent-metrics`; the hub scrapes it through `prometheus/targets/offers-agent.yml`. All
+  three containers carry the labels `monitoring.logs=true` and `monitoring.app=offers-agent`, which
+  makes the hub's Alloy ship their logs to Loki.
+- **Dashboards and alert rules live in the hub repository**, not here. A metric renamed here must be
+  renamed there too (the hub's post-deploy smoke test catches a miss).
+
 ## Data model (SQLite)
 
 - `offers` — one row per unique offer; normalized fields, `is_foreign`, current `status`,

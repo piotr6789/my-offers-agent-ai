@@ -22,6 +22,10 @@ services:
     # Poll all sources every 15 minutes and deliver new offers to Telegram.
     command: ["poll", "--loop", "--interval", "15"]
     restart: unless-stopped
+    # Logs go to the hub's Loki (label convention: the hub's docs/ADDING-AN-APP.md).
+    labels:
+      monitoring.logs: "true"
+      monitoring.app: offers-agent
     # Unhealthy when no cycle finished within max(3 x interval, 45 min); the bot
     # process sends the matching Telegram alert (watchdog).
     healthcheck:
@@ -40,3 +44,37 @@ services:
     # Handles status buttons and commands from the owner's Telegram chat.
     command: ["bot"]
     restart: unless-stopped
+    # Logs go to the hub's Loki (label convention: the hub's docs/ADDING-AN-APP.md).
+    labels:
+      monitoring.logs: "true"
+      monitoring.app: offers-agent
+
+  # Prometheus exporter for the central monitoring hub (github.com/piotr6789/my-monitoring):
+  # reads the database read-only at scrape time. Joins the shared `monitoring` network, where
+  # the hub's Prometheus scrapes it by the alias below; container logs are collected through
+  # the monitoring.* labels. Without the hub running it simply idles - the agent does not
+  # depend on it.
+  metrics:
+    build: .
+    env_file: ${AGENT_HOME:?set AGENT_HOME}/.env
+    environment:
+      DB_PATH: /app/data/offers.db
+    volumes:
+      # Read-write mount on purpose: a read-only SQLite reader of a WAL database still needs
+      # to open the -shm file. The process opens the database itself with mode=ro.
+      - ${AGENT_HOME:?set AGENT_HOME}/data:/app/data
+    command: ["metrics", "--port", "9101"]
+    restart: unless-stopped
+    # Logs go to the hub's Loki (label convention: the hub's docs/ADDING-AN-APP.md).
+    labels:
+      monitoring.logs: "true"
+      monitoring.app: offers-agent
+    networks:
+      default:
+      monitoring:
+        aliases: [offers-agent-metrics]
+
+networks:
+  # Same fixed name as in the hub and in the other apps: whoever starts first creates it.
+  monitoring:
+    name: monitoring

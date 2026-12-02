@@ -13,6 +13,8 @@ SOURCE_LABELS = {
     "linkedin": "LinkedIn",
     "pracuj": "Pracuj.pl",
     "bulldogjob": "Bulldogjob",
+    "theprotocol": "theprotocol.it",
+    "indeed": "Indeed",
 }
 UNIT_LABELS = {"hour": "h", "day": "dzień", "month": "mies.", "year": "rok"}
 CONTRACT_LABELS = {

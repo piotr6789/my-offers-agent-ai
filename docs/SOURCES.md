@@ -78,14 +78,14 @@ each board's **email alerts** to the dedicated Gmail; the IMAP reader (stage 6) 
 | LinkedIn | ✅ 3 alerts — see `ARCHITECTURE.md` | ✅ `linkedin` (job alerts and "job expiring / recommended" e-mails) | **Header only**: title, company, place. Offer pages exist but robots.txt forbids any automated access ("strictly prohibited") — never fetched |
 | pracuj.pl | ✅ saved searches, daily e-mail ~05:10 | ✅ `pracuj` ("Oferty na które czekasz") | **Header only**: title, company, place, salary when shown ("netto (+ VAT) / godz." → B2B hourly; "brutto" → employment). Pages: Cloudflare 403 |
 | bulldogjob.pl | ✅ | ✅ `bulldogjob` ("New match") | **Full**: tracked links (`email.bulldogjob.com/CL0/…`) are decoded and the offer page's JSON-LD is fetched; the header is used only if that fails |
-| theprotocol.it | ✅ | ⏳ no alert e-mail yet (only the Google sign-in notice) | — |
-| pl.indeed.com | ✅ | ⏳ only "alert activated" e-mails so far | — |
+| theprotocol.it | ✅ | ✅ `theprotocol` ("Nowe oferty dla obserwowanego wyszukiwania", incl. the "Inne oferty wybrane dla Ciebie" block) | **Header only**: title, company, place; salary only as the top of the range ("maks. 180 zł / godz." → `rate_max`), contract type unknown. Pages: 403 |
+| pl.indeed.com | ✅ | ✅ `indeed` (Job Alert with `rc/clk?jk=<id>` links; the "alert activated" e-mail lists sample offers behind opaque tracking links and is skipped) | **Header only**: title, company, place, salary when shown (Indeed shows its own estimate when the employer gives none, so it can be a guess). Offer URL rebuilt as `pl.indeed.com/viewjob?jk=<id>` |
 | inhire.io | ✅ | ⏳ only the welcome e-mail so far | — |
 | useme.com | ❌ skipped | — | No offer alerts |
 
 Account rules for every board: registered with the dedicated Gmail, CV not uploaded,
 profile hidden from employers, marketing consents off. Parsers are written from real
-alert e-mails; pending ones are added when their first alert arrives.
+alert e-mails; the pending one (inhire) is added when its first alert arrives.
 
 Header-only offers are delivered with the label "📧 Tylko nagłówek z alertu" and are not
 rejected for workload / contract / work mode (decision 47). When the same job is also on

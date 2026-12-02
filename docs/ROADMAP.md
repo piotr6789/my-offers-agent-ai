@@ -10,7 +10,7 @@ Estimated total: 40–60 hours, working MVP after stage 2.
 | 3 | Status buttons (Applied / Skip + reason / Save), application memory | ✅ done |
 | 4 | Deduplication (URL, key, fuzzy), sightings, reposts | ✅ done |
 | 5 | LLM scoring and part-time/B2B classification | ✅ done — verified live 2026-11-30 |
-| 6 | Email-alert sources via Gmail/IMAP: LinkedIn, pracuj.pl, bulldogjob ✅ (2026-12-01); theprotocol, Indeed, inhire ⏳ when their first alert e-mails arrive; company watchlist later | 🟡 in progress |
+| 6 | Email-alert sources via Gmail/IMAP: LinkedIn, pracuj.pl, bulldogjob ✅ (2026-12-01), theprotocol, Indeed ✅ (2026-12-02); inhire ⏳ when its first alert e-mail arrives; company watchlist later | 🟡 in progress |
 | 7 | Health monitoring and failure alerts | ✅ done |
 | 7b | 24/7 run on the owner's PC (Docker Desktop, autostart); VPS later | ✅ running since 2026-11-30 |
 | 7c | Auto-deploy on merge to main (self-hosted runner) | ✅ done |

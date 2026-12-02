@@ -65,6 +65,7 @@ later polls fetch and deliver only URLs not seen before.
 | `profile/profile.md` | Candidate profile sent to the LLM — local only (gitignored), see `profile.example.md` |
 | `src/offers_agent/pipeline.py` | `poll_source` (discover → fetch new → dedup → store → pre-filter), `score_pending`, `deliver_pending`, `refresh_messages` |
 | `src/offers_agent/health.py` | Stateful alerts, LLM cost tracking, daily report, poller watchdog |
+| `src/offers_agent/metrics.py` | Prometheus exporter (`offers-agent metrics`): reads the DB read-only at scrape time, counts and states only; scraped by the monitoring hub `my-monitoring` |
 | `src/offers_agent/bot.py` | Status buttons, skip reasons, undo, `/zapisane` `/aplikowane` `/statystyki` `/status`; runs the watchdog |
 | `src/offers_agent/cli.py` | `offers-agent` entry point (`init-db`, `check-telegram`, `poll`, `bot`, `health`) |
 

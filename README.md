@@ -56,6 +56,7 @@ automatically on every merge to `main`.
 | 5. E-mail alert sources | LinkedIn, pracuj.pl, bulldogjob, theprotocol, Indeed live; inhire pending | In progress |
 | 6. Operations | Health alerts, watchdog, daily report, cost tracking, CI/CD to the local machine | Done |
 | 7. Recommendations | Daily "gems", companies "not to be turned down" | Done |
+| 7b. Central monitoring | Prometheus exporter, logs and dashboards in the shared `my-monitoring` Grafana | Done |
 | 8. Feedback loop | Weekly source ranking, learning from decisions, dashboard | Planned |
 | 9. VPS | Same Docker Compose stack on a small Linux server | Planned |
 
@@ -158,7 +159,7 @@ Research, `robots.txt` findings and verdicts for 19 boards: [`docs/SOURCES.md`](
 | Messaging | Telegram Bot API (HTML messages, inline keyboards, long polling) |
 | Mail | `imaplib` (read-only EXAMINE + BODY.PEEK) and `email` with an HTML tokenizer |
 | Quality | pytest (175 tests), synthetic fixtures for every parser and rule |
-| Delivery | Docker Compose (agent + bot), healthcheck, GitHub Actions on a self-hosted runner |
+| Delivery | Docker Compose (agent + bot + metrics exporter), healthcheck, GitHub Actions on a self-hosted runner |
 
 ## Engineering practices
 

@@ -67,6 +67,7 @@ later polls fetch and deliver only URLs not seen before.
 | `src/offers_agent/health.py` | Stateful alerts, LLM cost tracking, daily report, poller watchdog |
 | `src/offers_agent/metrics.py` | Prometheus exporter (`offers-agent metrics`): reads the DB read-only at scrape time, counts and states only; scraped by the monitoring hub `my-monitoring` |
 | `src/offers_agent/bot.py` | Status buttons, skip reasons, undo, `/zapisane` `/aplikowane` `/statystyki` `/status`; runs the watchdog |
+| `scripts/harden_repo.py` | One-off GitHub settings for the public repo (fork approval, read-only token, secret scanning, `main` ruleset) |
 | `src/offers_agent/cli.py` | `offers-agent` entry point (`init-db`, `check-telegram`, `poll`, `bot`, `health`) |
 
 ## Where to look
@@ -93,6 +94,13 @@ answered, update the relevant doc in the same PR as the change.
   LinkedIn account automation or scraping, no "Open to work", nothing using the
   employer's email or infrastructure. Git identity in this repo is the GitHub noreply
   address — never the work email from global git config.
+- **Never commit critical or personal data** (the repo is public, MIT). That means: tokens,
+  API keys, passwords, `.env`, the database, `profile/profile.md`, the owner's real e-mail
+  addresses (personal, work or the alerts mailbox), Telegram chat ids / bot handles, real
+  offers or e-mails from the owner's mailbox (use invented fixtures), employer names.
+  Before every commit read the diff for these; `tests/test_repo_safety.py` is only a safety
+  net. Git identity is the noreply address. If something leaks, rotate the secret first,
+  then rewrite history — deleting the file in a new commit is not enough.
 - **Secrets** live only in a local `.env` (gitignored). Never commit them, never ask the
   owner to paste keys or tokens into chat. Keep `.env.example` with empty values.
 

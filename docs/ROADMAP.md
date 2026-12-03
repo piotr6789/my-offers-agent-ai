@@ -22,7 +22,7 @@ rate/contract data, ToS-compatible access, effort); owner picks MVP source.
 
 ## Setup progress
 
-- ✅ Telegram bot `@piotr_offers_bot` works; token and chat id in local `.env`.
+- ✅ Telegram bot works; token and chat id in local `.env`.
 - ✅ Dedicated Gmail created and set as the LinkedIn email.
 - ✅ LinkedIn alerts configured (see `ARCHITECTURE.md`).
 - ✅ Python 3.12, WSL2 and Docker Desktop installed; repo moved out of OneDrive to

@@ -300,6 +300,7 @@ Dropped: RemoteOK, We Work Remotely, HN "Who is hiring", Upwork — foreign job 
 | `(".NET" OR "C#" OR Python OR Angular OR React OR Vue OR TypeScript OR JavaScript OR Azure) AND (developer OR engineer OR programista)` | Poland | Remote |
 | Job preferences: 9 developer titles (Full Stack, .NET, Python, Frontend, Backend, Angular, React, Vue.js, TypeScript) | Poland | Remote |
 | "Top job picks for you" recommendations | — | — |
+| `("B2B" OR "kontrakt B2B" OR contractor) AND (".NET" OR "C#" OR Angular OR React OR Vue OR TypeScript OR Python OR Azure OR "AI engineer" OR LLM) AND (developer OR engineer OR programista)` — B2B incl. full time (added 2026-12-03, owner creates it by hand) | Poland | Remote, posted in the last 24 h |
 
 LinkedIn ignores the employment-type filter in saved alerts, so most alert results are
 full-time; part-time/B2B detection is the agent's job. It also failed to save a Poznań +

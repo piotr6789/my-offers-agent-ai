@@ -63,3 +63,4 @@ reason — re-open a decision only with new information.
 
 - Nothing pending (quiet-hours behaviour confirmed 2026-11-30: silent at night, one
   morning digest with sound for 80+ offers).
+| 54 | 2026-12-03 | Repository made public under the MIT license; self-hosted runner guarded (deploy only for `main` of the owner's repo, test forbids `pull_request`-like triggers), `scripts/harden_repo.py` applies fork approval / read-only token / secret scanning / `main` ruleset right after the flip; `tests/test_repo_safety.py` blocks secrets, e-mails and local state in tracked files | Owner's request, mirrored from `my-invoices`. History already used only the GitHub noreply identity and never contained `.env` or the profile, so it is published as is |

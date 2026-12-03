@@ -229,4 +229,4 @@ of every account step by step: [`docs/SETUP.md`](docs/SETUP.md).
 
 ## License
 
-All rights reserved; the repository is private.
+[MIT](LICENSE).

@@ -19,7 +19,7 @@ endpoints disallowed in robots.txt (e.g. `/api/`). Sites that block plain HTTP g
 | theprotocol.it | IT | allowed | ❌ 403 (anti-bot) | — | — | Email alerts |
 | pracuj.pl | general (big IT section) | offers allowed | ❌ 403 (Cloudflare, re-checked 2026-12-01) | — | — | **Email alerts, header only** |
 | bulldogjob.pl | IT | mostly allowed (`/feeds` disallowed); `/companies/jobs/` allowed | ✅ 200 on offer pages (re-checked 2026-12-01; was 403) | ✅ JobPosting JSON-LD | none used | **Email alerts for discovery + offer page fetch** (full description) |
-| useme.com | freelance | `/pl/jobs/` allowed, crawl-delay 10 | ❌ 403 (anti-bot) | — | — | **Skipped** — no offer alerts available to the owner |
+| useme.com | freelance | `/pl/jobs/` allowed, crawl-delay 10 | ❌ 403 (anti-bot) | — | — | **Email alerts** (since 2026-12-07) — category notifications of new gigs |
 | 4programmers.net/Praca | IT community | allowed | ❌ 403 (anti-bot) | — | — | Low priority |
 | pl.indeed.com | general | heavy restrictions | anti-bot | — | — | Email alerts |
 | aplikuj.pl | general | allowed | — | — | — | ToS explicitly forbids scraping → email alerts or skip |
@@ -81,7 +81,7 @@ each board's **email alerts** to the dedicated Gmail; the IMAP reader (stage 6) 
 | theprotocol.it | ✅ | ✅ `theprotocol` ("Nowe oferty dla obserwowanego wyszukiwania", incl. the "Inne oferty wybrane dla Ciebie" block) | **Header only**: title, company, place; salary only as the top of the range ("maks. 180 zł / godz." → `rate_max`), contract type unknown. Pages: 403 |
 | pl.indeed.com | ✅ | ✅ `indeed` (Job Alert with `rc/clk?jk=<id>` links; the "alert activated" e-mail lists sample offers behind opaque tracking links and is skipped) | **Header only**: title, company, place, salary when shown (Indeed shows its own estimate when the employer gives none, so it can be a guess). Offer URL rebuilt as `pl.indeed.com/viewjob?jk=<id>` |
 | inhire.io | ✅ | ⏳ only the welcome e-mail so far | — |
-| useme.com | ❌ skipped | — | No offer alerts |
+| useme.com | ✅ observed categories (first digest 2026-12-07) | ✅ `useme` ("Nowe zlecenia w Twoich kategoriach", parsed from the plain-text part, which has direct links) | **Header only**: gig title and link; the client is not named. Delivered as contract "zlecenie" |
 
 Account rules for every board: registered with the dedicated Gmail, CV not uploaded,
 profile hidden from employers, marketing consents off. Parsers are written from real

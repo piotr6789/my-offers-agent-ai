@@ -19,6 +19,7 @@ from offers_agent.sources.email_alerts import (
     parse_linkedin,
     parse_pracuj,
     parse_theprotocol,
+    parse_useme,
 )
 from tests.test_scoring import assessment
 
@@ -339,3 +340,26 @@ def test_full_offer_matching_a_header_only_one_is_stored_separately(conn):
 
     rows = conn.execute("SELECT id, header_only, possible_duplicate_of FROM offers ORDER BY id").fetchall()
     assert [(r["header_only"], r["possible_duplicate_of"]) for r in rows] == [(1, None), (0, rows[0]["id"])]
+
+
+def test_useme_gigs_come_from_the_plain_text_part():
+    msg = EmailMessage()
+    msg["From"] = "useme <alerts@example.com>"
+    msg.set_content(
+        "W obserwowanych kategoriach pojawiły się nowe zlecenia:\n"
+        "Kategoria: [Programowanie](https://useme.com/pl/jobs/category/programowanie-i-it,35/)\n"
+        "  * [Sklep w Pythonie - integracja [API]](https://useme.com/pl/jobs/111/)\n"
+        "  * [Aplikacja w React](https://useme.com/pl/jobs/222/)\n"
+        "Ustawienia: [link](https://useme.com/pl/notifications/settings/)\n"
+    )
+    msg.add_alternative('<a href="https://tracker.example/lnk/1">Aplikacja</a>', subtype="html")
+
+    offers = parse_useme(msg)
+
+    assert [(o.external_id, o.title) for o in offers] == [
+        ("111", "Sklep w Pythonie - integracja [API]"),
+        ("222", "Aplikacja w React"),
+    ]
+    assert offers[0].url == "https://useme.com/pl/jobs/111/"
+    assert offers[0].header_only and offers[0].company == ""
+    assert offers[0].contract_types == ["freelance"]

@@ -15,6 +15,7 @@ SOURCE_LABELS = {
     "bulldogjob": "Bulldogjob",
     "theprotocol": "theprotocol.it",
     "indeed": "Indeed",
+    "useme": "Useme",
 }
 UNIT_LABELS = {"hour": "h", "day": "dzień", "month": "mies.", "year": "rok"}
 CONTRACT_LABELS = {
@@ -23,6 +24,7 @@ CONTRACT_LABELS = {
     "part_time": "niepełny etat",
     "temporary": "tymczasowa",
     "internship": "staż",
+    "freelance": "zlecenie",
 }
 
 
@@ -105,7 +107,7 @@ def format_offer(offer: Offer, extras: dict | None = None) -> str:
     lines = [
         _score_line(extras),
         f"<b>{escape(offer.title)}</b>",
-        escape(offer.company),
+        escape(offer.company or "Zleceniodawca nieujawniony"),
         location,
         f"📄 {escape(contracts)}   💰 {escape(_salary(offer))}{_hourly(extras)}",
     ]

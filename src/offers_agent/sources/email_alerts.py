@@ -411,6 +411,25 @@ def parse_indeed(msg: EmailMessage) -> list[Offer]:
     return list(offers.values())
 
 
+# The plain-text part lists gigs as "* [title](https://useme.com/pl/jobs/<id>/)"; the HTML
+# part only has click-tracking links, so the text part is the one parsed.
+_USEME_JOB = re.compile(r"^\s*\*\s*\[(?P<title>.+?)\]\(https://useme\.com/pl/jobs/(?P<id>\d+)/\)", re.M)
+
+
+def parse_useme(msg: EmailMessage) -> list[Offer]:
+    """"Nowe zlecenia w Twoich kategoriach": freelance gigs, title and link only (the
+    client is not named and the gig page is behind an anti-bot wall)."""
+    body = msg.get_body(preferencelist=("plain",))
+    offers: dict[str, Offer] = {}
+    for match in _USEME_JOB.finditer(body.get_content() if body else ""):
+        job_id = match["id"]
+        offers.setdefault(job_id, _header_offer(
+            "useme", job_id, f"https://useme.com/pl/jobs/{job_id}/", match["title"], "",
+            contract_types=["freelance"],
+        ))
+    return list(offers.values())
+
+
 # --- sources ---------------------------------------------------------------------------
 
 class EmailAlertSource(Source):
@@ -509,7 +528,16 @@ class IndeedAlerts(EmailAlertSource):
     parse = staticmethod(parse_indeed)
 
 
+class UsemeAlerts(EmailAlertSource):
+    name = "useme"
+    senders = ("useme.com",)
+    parse = staticmethod(parse_useme)
+
+
 EMAIL_SOURCES: dict[str, type[EmailAlertSource]] = {
     cls.name: cls
-    for cls in (LinkedInAlerts, PracujAlerts, BulldogJobAlerts, TheProtocolAlerts, IndeedAlerts)
+    for cls in (
+        LinkedInAlerts, PracujAlerts, BulldogJobAlerts, TheProtocolAlerts, IndeedAlerts,
+        UsemeAlerts,
+    )
 }

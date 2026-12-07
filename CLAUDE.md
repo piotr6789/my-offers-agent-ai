@@ -10,7 +10,7 @@ clearly violate critical criteria, scores the rest with an LLM (informational on
 pushes them to Telegram in the order they were found. The owner decides and applies
 manually; the agent only records the status the owner reports via Telegram buttons.
 
-Status: **stages 0–5 and 7 done, stage 6 in progress** (e-mail alerts: LinkedIn, pracuj.pl,
+Status: **stages 0–5, 7 and 8 done, stage 6 in progress** (e-mail alerts: LinkedIn, pracuj.pl,
 bulldogjob, theprotocol, Indeed, Useme live; inhire waits for its first alert e-mail) — running
 24/7 in Docker on the owner's private laptop since 2026-11-30 (see `docs/SETUP.md`); VPS
 later. Direct sources
@@ -21,6 +21,8 @@ hours and a morning digest. Without `ANTHROPIC_API_KEY` offers go out unscored. 
 monitoring sends one Telegram alert per incident (broken/stale source, crashing cycles,
 dead poller via the bot's watchdog, Claude API blocked/failing, call cap, budget) plus a
 silent daily report and `/status`.
+A weekly report (also `/raport`) ranks sources, summarizes the owner's decisions and
+proposes score corrections the owner switches on.
 See `docs/ROADMAP.md`.
 
 ## Commands
@@ -65,6 +67,7 @@ later polls fetch and deliver only URLs not seen before.
 | `profile/profile.md` | Candidate profile sent to the LLM — local only (gitignored), see `profile.example.md` |
 | `src/offers_agent/pipeline.py` | `poll_source` (discover → fetch new → dedup → store → pre-filter), `score_pending`, `deliver_pending`, `refresh_messages` |
 | `src/offers_agent/health.py` | Stateful alerts, LLM cost tracking, daily report, poller watchdog |
+| `src/offers_agent/feedback.py` | Weekly report: source ranking, decision summary, owner-approved score corrections |
 | `src/offers_agent/metrics.py` | Prometheus exporter (`offers-agent metrics`): reads the DB read-only at scrape time, counts and states only; scraped by the monitoring hub `my-monitoring` |
 | `src/offers_agent/bot.py` | Status buttons, skip reasons, undo, `/zapisane` `/aplikowane` `/statystyki` `/status`; runs the watchdog |
 | `scripts/harden_repo.py` | One-off GitHub settings for the public repo (fork approval, read-only token, secret scanning, `main` ruleset) |

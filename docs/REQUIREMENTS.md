@@ -85,8 +85,8 @@ technology, company, work mode / location, level, other. Reasons feed scoring ca
 | 7 | Cover letter / CV tailoring drafts | ❌ | |
 | 8 | Gmail reply tracking | ⏸ deferred | Rated 4/10; revisit after a month of use |
 | 9 | Follow-up reminders | ❌ | |
-| 10 | Learning from decisions | ✅ | Tunes scoring; owner also gives periodic feedback |
-| 11 | Source ranking report | ✅ | **Weekly** |
+| 10 | Learning from decisions | ✅ done 2026-12-07 | Proposes score corrections the owner approves; owner also gives periodic feedback |
+| 11 | Source ranking report | ✅ done 2026-12-07 | **Weekly**, and `/raport` on demand |
 | 12 | Company enrichment (size, reviews, funding) | ✅ | Curiosity only, non-critical |
 | 13 | Company careers-page watchlist | ✅ | |
 | 14 | Health monitoring (source stopped returning offers) | ✅ done | Telegram alerts, daily report, `/status`, watchdog — see ARCHITECTURE |

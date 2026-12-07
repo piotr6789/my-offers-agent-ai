@@ -62,6 +62,7 @@ reason — re-open a decision only with new information.
 | 55 | 2026-12-07 | useme.com followed through its "new gigs in your categories" e-mails (supersedes the useme part of 26) | Useme does send such alerts after all; the first one arrived on 2026-12-07 |
 | 56 | 2026-12-07 | The "no new offers" alert repeats every 72 h while it lasts, and for e-mail sources names the likely cause (no e-mail / parser finds nothing / only known offers); other alerts stay one per incident | Owner's request. Indeed alerts arrived daily with the same two offers, which looked like a broken parser |
 | 57 | 2026-12-07 | `/zapisane` is a paged list with action buttons per offer; "find in chat" is a quoting reply to the offer message | Owner had to scroll far back to mark a saved offer as applied. Telegram offers no links to messages in private chats |
+| 58 | 2026-12-07 | Learning from decisions = owner-approved ±10 score corrections per technology, computed in code; no automatic changes, no decision history in the LLM prompt; rule changes stay a discussion | ~100 decisions in the first week: enough to start. A score correction cannot hide an offer (recall first), is predictable and reversible, and costs no extra API calls |
 
 ## Proposed, awaiting confirmation
 

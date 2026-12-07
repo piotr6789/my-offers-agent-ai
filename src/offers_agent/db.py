@@ -626,3 +626,42 @@ def set_status(
             " VALUES (?, ?, ?, ?)",
             (offer_id, status, reason, _now()),
         )
+
+
+# --- feedback loop -----------------------------------------------------------------
+
+SCORE_ADJUST_PREFIX = "score_adjust:"
+
+
+def score_adjustments(conn: sqlite3.Connection) -> dict[str, int]:
+    """Score corrections the owner switched on: main stack -> points."""
+    rows = conn.execute(
+        "SELECT key, value FROM kv WHERE substr(key, 1, ?) = ?",
+        (len(SCORE_ADJUST_PREFIX), SCORE_ADJUST_PREFIX),
+    )
+    return {r["key"].removeprefix(SCORE_ADJUST_PREFIX): int(r["value"]) for r in rows}
+
+
+def delivered_since(conn: sqlite3.Connection, since: datetime) -> list[sqlite3.Row]:
+    """Offers sent to the owner since `since`, with their first source and skip reason."""
+    return conn.execute(
+        """
+        SELECT o.status, o.score, o.assessment, o.labels, o.header_only, s.source,
+               (SELECT reason FROM status_events e
+                WHERE e.offer_id = o.id AND e.status = 'skipped'
+                ORDER BY e.id DESC LIMIT 1) AS skip_reason
+        FROM offers o
+        JOIN sightings s ON s.id = (SELECT MIN(id) FROM sightings WHERE offer_id = o.id)
+        WHERE o.notified_at >= ?
+        ORDER BY o.id
+        """,
+        (since.isoformat(timespec="seconds"),),
+    ).fetchall()
+
+
+def found_per_source_since(conn: sqlite3.Connection, since: datetime) -> dict[str, int]:
+    rows = conn.execute(
+        "SELECT source, COUNT(*) AS n FROM sightings WHERE seen_at >= ? GROUP BY source",
+        (since.isoformat(timespec="seconds"),),
+    )
+    return {row["source"]: row["n"] for row in rows}

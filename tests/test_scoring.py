@@ -329,8 +329,9 @@ def test_weekly_review_lists_high_fit_rejections(conn, monkeypatch):
 
     cli._weekly_review(conn, tg)
 
-    (text, silent), = tg.sent
+    (text, silent), (report, report_silent) = tg.sent
+    assert "Raport tygodniowy" in report and report_silent
     assert silent and "Python Developer" in text and "Angular Developer" not in text
     assert "pełny etat / brak informacji o wymiarze" in text
     cli._weekly_review(conn, tg)  # not again within a week
-    assert len(tg.sent) == 1
+    assert len(tg.sent) == 2  # nothing more until next week

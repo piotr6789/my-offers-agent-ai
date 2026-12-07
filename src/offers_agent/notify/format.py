@@ -2,21 +2,9 @@
 
 from html import escape
 
-from offers_agent.bot import SKIP_REASONS
 from offers_agent.filters import matched_stack
-from offers_agent.models import Offer, WorkMode
+from offers_agent.models import SKIP_REASONS, SOURCE_LABELS, Offer, WorkMode
 
-SOURCE_LABELS = {
-    "justjoin": "Just Join IT",
-    "nofluffjobs": "No Fluff Jobs",
-    "solidjobs": "Solid.jobs",
-    "linkedin": "LinkedIn",
-    "pracuj": "Pracuj.pl",
-    "bulldogjob": "Bulldogjob",
-    "theprotocol": "theprotocol.it",
-    "indeed": "Indeed",
-    "useme": "Useme",
-}
 UNIT_LABELS = {"hour": "h", "day": "dzień", "month": "mies.", "year": "rok"}
 CONTRACT_LABELS = {
     "b2b": "B2B",
@@ -81,7 +69,8 @@ def _score_line(extras: dict) -> str:
         return "❔ Bez oceny"
     line = f"⭐ <b>{score}/100</b>"
     if raw is not None and raw != score:
-        line += f" (model: {raw}, kary: −{raw - score})"
+        change = f"kary: −{raw - score}" if score < raw else f"korekta: +{score - raw}"
+        line += f" (model: {raw}, {change})"
     return line
 
 

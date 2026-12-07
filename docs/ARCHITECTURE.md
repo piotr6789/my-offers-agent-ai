@@ -177,6 +177,21 @@ stack, rate", rejection reason, model fit as the score) with the usual status bu
 marked `gem_at` + `notified_at`. Offers scored before the field existed have no
 `main_stack` and are never gems.
 
+## Feedback loop (stage 8, `feedback.py`)
+
+The weekly silent message (sent with the review of high-fit rejections) and `/raport`
+show the last 7 days: sources ranked by offers the owner wanted (applied or saved), skip
+reasons, how score bands and technologies relate to decisions, and observations that
+need a rule discussion (e.g. most "full time" skips being header-only offers).
+
+**Score corrections.** Over the last 60 days, a technology (`main_stack`, without
+"other") with at least 5 decisions that is wanted at most half as often as average gets a
+proposed −10; one wanted 1.75× as often (and at least half the time) a proposed +10.
+Nothing changes until the owner taps ✅. A correction is stored in `kv`
+(`score_adjust:<stack>`), applies to offers scored afterwards, is shown as a "📊" label
+and can be switched off in the same report; "✖ Nie" hides a proposal for 4 weeks. It
+moves the score (and so the 80+ sound) and never affects rejection or order.
+
 ## Health monitoring (stage 7, `health.py`)
 
 Alerts go to the same Telegram chat; each is sent **once** when a problem starts (except `source_stale`, which repeats; sound

@@ -57,7 +57,7 @@ automatically on every merge to `main`.
 | 6. Operations | Health alerts, watchdog, daily report, cost tracking, CI/CD to the local machine | Done |
 | 7. Recommendations | Daily "gems", companies "not to be turned down" | Done |
 | 7b. Central monitoring | Prometheus exporter, logs and dashboards in the shared `my-monitoring` Grafana | Done |
-| 8. Feedback loop | Weekly source ranking, learning from decisions, dashboard | Planned |
+| 8. Feedback loop | Weekly source ranking, decision summary, owner-approved score corrections; dashboard later | Done |
 | 9. VPS | Same Docker Compose stack on a small Linux server | Planned |
 
 Details: [`docs/ROADMAP.md`](docs/ROADMAP.md).
@@ -146,7 +146,7 @@ Research, `robots.txt` findings and verdicts for 19 boards: [`docs/SOURCES.md`](
 - **Daily report** at 09:00: per-source activity, rejections, Claude cost, open alerts,
   and up to three **💎 gems**: rejected full-time B2B offers in .NET / frontend / AI at
   140+ PLN/h that might be worth changing jobs for.
-- **Commands**: `/status`, `/zapisane` (with action buttons per offer), `/aplikowane`, `/statystyki`, `/pomoc`.
+- **Commands**: `/status`, `/zapisane` (with action buttons per offer), `/aplikowane`, `/statystyki`, `/raport`, `/pomoc`.
 
 ## Tech stack
 

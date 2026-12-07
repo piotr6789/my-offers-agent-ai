@@ -15,7 +15,7 @@ Estimated total: 40–60 hours, working MVP after stage 2.
 | 7b | 24/7 run on the owner's PC (Docker Desktop, autostart); VPS later | ✅ running since 2026-11-30 |
 | 7c | Auto-deploy on merge to main (self-hosted runner) | ✅ done |
 | 7d | Central monitoring: Prometheus exporter + Loki/Grafana hub (`my-monitoring`) shared with the owner's other apps | ✅ done (2026-12-02) |
-| 8 | Weekly source ranking, feedback loop, later dashboard & analytics | ⏸ waiting for data (owner, 2026-12-02): after ~2–3 weeks / 100+ decisions; first cut = weekly source ranking + decision summary, then rule/score suggestions the owner approves; dashboard only if Telegram falls short |
+| 8 | Feedback loop: weekly source ranking + decision summary + score corrections the owner approves (`feedback.py`); dashboard only if Telegram falls short | ✅ done (2026-12-07) |
 
 Parallel task: **source discovery** — research and rate candidate sources (offer volume,
 rate/contract data, ToS-compatible access, effort); owner picks MVP source.

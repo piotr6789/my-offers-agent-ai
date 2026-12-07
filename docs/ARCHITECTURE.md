@@ -171,14 +171,14 @@ marked `gem_at` + `notified_at`. Offers scored before the field existed have no
 
 ## Health monitoring (stage 7, `health.py`)
 
-Alerts go to the same Telegram chat; each is sent **once** when a problem starts (sound
+Alerts go to the same Telegram chat; each is sent **once** when a problem starts (except `source_stale`, which repeats; sound
 outside quiet hours, silent at night) and a silent "✅ resolved" follows when it ends.
 Open alerts are kept in `kv` as `alert:<key>`.
 
 | Alert | Trigger | Checked by |
 |---|---|---|
 | `source_fail:<name>` | 3 failed polls in a row: discovery error, page layout change (exception), empty listing, or every new offer fetch failing | poller, after each cycle |
-| `source_stale:<name>` | No new offer URL for 12 h (justjoin), 24 h (nofluffjobs), 72 h (others) — a silent parser break | poller |
+| `source_stale:<name>` | No new offer URL for 12 h (justjoin), 24 h (nofluffjobs), 72 h (others). **Repeated every 72 h** while it lasts (outside quiet hours). For e-mail sources the text says whether no alert arrived, alerts arrive but yield no offers (parser), or they only repeat known offers | poller |
 | `cycle` | 3 poll cycles in a row ended with an unexpected exception | poller |
 | `watchdog` | No finished cycle for max(3 × interval, 45 min) — process dead or stuck | **bot** process (a dead poller cannot report itself); no alert during a grace period after the bot starts or the machine wakes up (decision 43) |
 | `llm_blocked` | Claude API refuses calls: no credits, bad key, no permission. Scoring stops, offers wait (decision 41) | poller |

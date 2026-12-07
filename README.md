@@ -146,7 +146,7 @@ Research, `robots.txt` findings and verdicts for 19 boards: [`docs/SOURCES.md`](
 - **Daily report** at 09:00: per-source activity, rejections, Claude cost, open alerts,
   and up to three **💎 gems**: rejected full-time B2B offers in .NET / frontend / AI at
   140+ PLN/h that might be worth changing jobs for.
-- **Commands**: `/status`, `/zapisane`, `/aplikowane`, `/statystyki`, `/pomoc`.
+- **Commands**: `/status`, `/zapisane` (with action buttons per offer), `/aplikowane`, `/statystyki`, `/pomoc`.
 
 ## Tech stack
 

@@ -416,7 +416,8 @@ def offers_with_status(
     conn: sqlite3.Connection, status: OfferStatus, limit: int = 30
 ) -> list[sqlite3.Row]:
     return conn.execute(
-        "SELECT id, title, company, url FROM offers WHERE status = ? ORDER BY id DESC LIMIT ?",
+        "SELECT id, title, company, url, score FROM offers WHERE status = ?"
+        " ORDER BY id DESC LIMIT ?",
         (status, limit),
     ).fetchall()
 

@@ -17,6 +17,7 @@ from datetime import UTC, datetime, timedelta
 from html import escape
 
 from offers_agent import db, quiet
+from offers_agent.sources.email_alerts import EMAIL_SOURCES
 
 log = logging.getLogger(__name__)
 
@@ -33,6 +34,8 @@ STALE_AFTER = {
     "nofluffjobs": timedelta(hours=24),
 }
 DEFAULT_STALE_AFTER = timedelta(hours=72)
+# While a source stays without new offers, the owner is reminded this often.
+STALE_REPEAT = timedelta(hours=72)
 
 CYCLE_FAIL_THRESHOLD = 3
 LLM_FAIL_THRESHOLD = 3
@@ -69,18 +72,35 @@ def set_alert(
     active: bool,
     text: str,
     resolved_text: str | None = None,
+    *,
+    repeat_every: timedelta | None = None,
+    now: datetime | None = None,
 ) -> None:
-    """Send `text` when the problem starts and `resolved_text` when it ends."""
+    """Send `text` when the problem starts and `resolved_text` when it ends.
+
+    With `repeat_every`, `text` is sent again while the problem lasts (never during
+    quiet hours, so the reminder is not lost in the night).
+    """
+    now = now or _now()
+    stamp = now.isoformat(timespec="seconds")
     stored = ALERT_PREFIX + key
-    is_open = db.kv_get(conn, stored) is not None
-    if active and not is_open:
+    reminded = "alert_reminded:" + key
+    opened_at = db.kv_get(conn, stored)
+    if active and opened_at is None:
         notify(text, quiet.is_quiet())
-        db.kv_set(conn, stored, _now().isoformat(timespec="seconds"))
+        db.kv_set(conn, stored, stamp)
         log.warning("alert opened: %s", key)
-    elif not active and is_open:
+    elif active and repeat_every is not None:
+        last_sent = _parse(db.kv_get(conn, reminded) or opened_at)
+        if now - last_sent >= repeat_every and not quiet.is_quiet():
+            notify(text, False)
+            db.kv_set(conn, reminded, stamp)
+            log.warning("alert repeated: %s", key)
+    elif not active and opened_at is not None:
         if resolved_text:
             notify(resolved_text, True)
         db.kv_delete(conn, stored)
+        db.kv_delete(conn, reminded)
         log.info("alert resolved: %s", key)
 
 
@@ -127,9 +147,31 @@ def check_sources(
             f"source_stale:{name}",
             stale,
             f"⚠️ <b>{name}</b>: brak nowych ofert od {hours} h. "
-            "Możliwe, że strona zmieniła układ — sprawdź parser.",
+            + _stale_cause(conn, name, now, limit),
             f"✅ <b>{name}</b>: znów pojawiają się nowe oferty.",
+            repeat_every=STALE_REPEAT,
+            now=now,
         )
+
+
+def _stale_cause(conn: sqlite3.Connection, name: str, now: datetime, limit: timedelta) -> str:
+    """What the owner should check. E-mail sources record when their last alert arrived
+    and when it last yielded offers (`email_alerts.EmailAlertSource`)."""
+    if name not in EMAIL_SOURCES:
+        return "Możliwe, że strona zmieniła układ — sprawdź parser."
+
+    def recent(kind: str) -> bool:
+        seen = _parse(db.kv_get(conn, f"{kind}:{name}"))
+        return seen is not None and now - seen <= limit
+
+    if recent("email_last_parsed"):
+        return (
+            "Maile przychodzą i parser je czyta, ale są w nich tylko oferty, które już "
+            "znam. Warto poszerzyć alert na stronie."
+        )
+    if recent("email_last_mail"):
+        return "Maile przychodzą, ale nie znajduję w nich ofert — sprawdź parser."
+    return "Nie przyszedł żaden mail z alertem — sprawdź ustawienia alertu na stronie."
 
 
 # --- poll loop --------------------------------------------------------------------

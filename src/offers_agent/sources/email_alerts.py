@@ -470,6 +470,12 @@ class EmailAlertSource(Source):
             max_uid = max(max_uid, uid)
         self._position = f"{validity}:{max_uid}"
         if messages:
+            # For the "no new offers" alert: tell apart silence in the mailbox, a broken
+            # parser and a board repeating the same offers.
+            now = datetime.now(UTC).isoformat(timespec="seconds")
+            db.kv_set(self.conn, f"email_last_mail:{self.name}", now)
+            if self._offers:
+                db.kv_set(self.conn, f"email_last_parsed:{self.name}", now)
             log.info("%s: %d e-mail(s), %d offer(s)", self.name, len(messages), len(self._offers))
         return list(self._offers)
 

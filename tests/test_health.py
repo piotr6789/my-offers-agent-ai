@@ -335,3 +335,46 @@ def test_sleep_until_follows_the_wall_clock(monkeypatch):
     cli.sleep_until(1000.0 + 15 * 60)
 
     assert naps == [30, 30]
+
+
+def test_stale_alert_repeats_every_72h_until_resolved(conn):
+    poll_source(conn, FakeSource(["u1"]))
+    inbox = Inbox()
+    start = datetime.now(UTC)
+    for hours in (73, 100, 144, 146, 219):
+        health.check_sources(conn, inbox, ["fake"], now=start + timedelta(hours=hours))
+    # Opened at 73 h, repeated at 146 h (73 h later) and at 219 h.
+    assert [t.split(" h.")[0][-3:].strip() for t in inbox.texts] == ["73", "146", "219"]
+
+    poll_source(conn, FakeSource(["u1", "u2"]))
+    health.check_sources(conn, inbox, ["fake"])
+    assert health.open_alerts(conn) == []
+    assert db.kv_get(conn, "alert_reminded:source_stale:fake") is None
+
+
+def test_stale_reminder_waits_for_the_end_of_quiet_hours(conn, monkeypatch):
+    poll_source(conn, FakeSource(["u1"]))
+    inbox = Inbox()
+    start = datetime.now(UTC)
+    health.check_sources(conn, inbox, ["fake"], now=start + timedelta(hours=73))
+    monkeypatch.setattr(quiet, "is_quiet", lambda now=None: True)
+    health.check_sources(conn, inbox, ["fake"], now=start + timedelta(hours=150))
+    assert len(inbox.messages) == 1
+
+
+@pytest.mark.parametrize(
+    "recorded, expected",
+    [
+        (["email_last_mail", "email_last_parsed"], "tylko oferty, które już znam"),
+        (["email_last_mail"], "sprawdź parser"),
+        ([], "Nie przyszedł żaden mail"),
+    ],
+)
+def test_stale_email_source_says_what_to_check(conn, recorded, expected):
+    db.record_poll(conn, "indeed", baselined=True)
+    later = datetime.now(UTC) + timedelta(hours=80)
+    for kind in recorded:
+        db.kv_set(conn, f"{kind}:indeed", (later - timedelta(hours=5)).isoformat())
+    inbox = Inbox()
+    health.check_sources(conn, inbox, ["indeed"], now=later)
+    assert expected in inbox.texts[0]

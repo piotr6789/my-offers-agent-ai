@@ -61,6 +61,7 @@ reason — re-open a decision only with new information.
 | 54 | 2026-12-03 | Repository made public under the MIT license; self-hosted runner guarded (deploy only for `main` of the owner's repo, test forbids `pull_request`-like triggers), `scripts/harden_repo.py` applies fork approval / read-only token / secret scanning / `main` ruleset right after the flip; `tests/test_repo_safety.py` blocks secrets, e-mails and local state in tracked files | Owner's request, mirrored from `my-invoices`. History already used only the GitHub noreply identity and never contained `.env` or the profile, so it is published as is |
 | 55 | 2026-12-07 | useme.com followed through its "new gigs in your categories" e-mails (supersedes the useme part of 26) | Useme does send such alerts after all; the first one arrived on 2026-12-07 |
 | 56 | 2026-12-07 | The "no new offers" alert repeats every 72 h while it lasts, and for e-mail sources names the likely cause (no e-mail / parser finds nothing / only known offers); other alerts stay one per incident | Owner's request. Indeed alerts arrived daily with the same two offers, which looked like a broken parser |
+| 57 | 2026-12-07 | `/zapisane` is a paged list with action buttons per offer; "find in chat" is a quoting reply to the offer message | Owner had to scroll far back to mark a saved offer as applied. Telegram offers no links to messages in private chats |
 
 ## Proposed, awaiting confirmation
 

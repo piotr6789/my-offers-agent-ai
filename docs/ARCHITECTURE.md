@@ -128,6 +128,14 @@ id is served. Callback data is `<action>:<offer_id>[:<reason>]`:
 | `b` | back from the reason picker |
 
 The keyboard under a message is replaced after each tap to reflect the current status.
+
+`/zapisane` is actionable, so the owner does not scroll back to old messages: 8 offers per
+page, each with a button row ✅ applied / ⏭ skip (asks the reason) / 🗑 remove from saved /
+🔎 locate, plus "undo last change". Callback data is `l:<op>:<offer_id>:<page>[:<reason>]`.
+A change made in the list also updates the buttons under the offer's own message. Private
+chats have no message links, so 🔎 sends a short reply to the offer's message — tapping the
+quote scrolls to it.
+
 Commands: `/zapisane`, `/aplikowane`, `/statystyki`, `/pomoc`. SQLite runs in WAL mode
 because poller and bot write concurrently.
 

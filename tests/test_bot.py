@@ -118,3 +118,112 @@ def test_owner_callback_answers_and_edits(conn):
 
     assert tg.calls == [("answer", "✅ Aplikowałem"), ("edit", 10)]
     assert status(conn) == "applied"
+
+
+# --- the saved list -------------------------------------------------------------------
+
+def add_saved(conn, number, message_id):
+    offer_id, _ = db.add_offer(
+        conn,
+        Offer(source="s", external_id=str(number), url=f"https://x/{number}",
+              title=f"Dev {number}", company="Acme"),
+    )
+    db.mark_notified(conn, offer_id, message_id=message_id)
+    db.set_status(conn, offer_id, OfferStatus.SAVED)
+    return offer_id
+
+
+def test_saved_list_has_actions_for_every_offer(conn):
+    bot.handle_callback(conn, "v:1")
+
+    text, buttons = bot.reply_for(conn, "/zapisane")
+
+    assert "<b>1.</b>" in text and 'href="https://x/1"' in text
+    assert callbacks(buttons) == ["l:a:1:0", "l:s:1:0", "l:d:1:0", "l:f:1:0"]
+
+
+def test_apply_from_the_list_and_undo(conn):
+    bot.handle_callback(conn, "v:1")
+
+    reply = bot.handle_list_callback(conn, "l:a:1:0")
+
+    assert status(conn) == "applied" and reply.changed == 1
+    assert "Brak." in reply.text
+    assert callbacks(reply.buttons) == ["l:u:1:0"]
+    bot.handle_list_callback(conn, "l:u:1:0")
+    assert status(conn) == "saved"
+
+
+def test_skip_from_the_list_asks_for_a_reason(conn):
+    bot.handle_callback(conn, "v:1")
+
+    reply = bot.handle_list_callback(conn, "l:s:1:0")
+    assert "l:r:1:0:tech" in callbacks(reply.buttons) and status(conn) == "saved"
+
+    bot.handle_list_callback(conn, "l:r:1:0:tech")
+    assert status(conn) == "skipped"
+    assert db.status_history(conn, 1)[-1]["reason"] == "tech"
+
+
+def test_remove_from_the_list_returns_to_undecided_and_can_be_undone(conn):
+    bot.handle_callback(conn, "v:1")
+
+    bot.handle_list_callback(conn, "l:d:1:0")
+    assert status(conn) == "shown"
+    assert bot.effective_statuses(conn, 1)[-1][0] == "shown"
+
+    bot.handle_list_callback(conn, "l:u:1:0")
+    assert status(conn) == "saved"
+
+
+def test_old_list_does_not_change_a_decided_offer(conn):
+    bot.handle_callback(conn, "v:1")
+    bot.handle_callback(conn, "a:1")
+
+    reply = bot.handle_list_callback(conn, "l:d:1:0")
+
+    assert status(conn) == "applied" and reply.changed is None
+
+
+def test_long_list_is_paged(conn):
+    for n in range(2, 12):
+        add_saved(conn, n, message_id=100 + n)
+
+    text, buttons = bot.saved_view(conn)
+    assert "<b>8.</b>" in text and "<b>9.</b>" not in text
+    assert buttons[-1][1][0] == "1/2"
+
+    text, _ = bot.saved_view(conn, page=1)
+    assert "<b>9.</b>" in text and "<b>8.</b>" not in text
+
+
+class ListTelegram(FakeTelegram):
+    def edit_text(self, message_id, text, buttons=None):
+        self.calls.append(("text", message_id))
+
+    def send_message(self, text, silent=False, buttons=None, reply_to=None):
+        self.calls.append(("send", reply_to))
+        return 1
+
+
+def tap(data, message_id):
+    return {"callback_query": {"id": "c", "data": data,
+                               "message": {"message_id": message_id, "chat": {"id": 42}}}}
+
+
+def test_list_action_updates_the_list_and_the_offer_message(conn):
+    bot.handle_callback(conn, "v:1")
+    tg = ListTelegram()
+
+    bot.handle_update(conn, tg, tap("l:a:1:0", message_id=500))
+
+    assert tg.calls == [("answer", "✅ Aplikowałem"), ("text", 500), ("edit", 10)]
+
+
+def test_locate_replies_to_the_offer_message(conn):
+    bot.handle_callback(conn, "v:1")
+    tg = ListTelegram()
+
+    bot.handle_update(conn, tg, tap("l:f:1:0", message_id=500))
+
+    assert tg.calls == [("answer", ""), ("send", 10)]

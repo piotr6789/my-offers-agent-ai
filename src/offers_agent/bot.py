@@ -5,8 +5,10 @@ explicit tap by the owner and can be undone.
 """
 
 import logging
+import math
 import sqlite3
 import time
+from dataclasses import dataclass
 from html import escape
 
 from offers_agent import db, health
@@ -131,9 +133,139 @@ def handle_callback(conn: sqlite3.Connection, data: str) -> tuple[str, Buttons]:
     return "", keyboard_for(offer_id, status, reason)
 
 
+# --- the saved list: act on offers without scrolling back to their messages ----------
+# Callback data: "l:<op>:<offer id>:<page>[:<skip reason>]".
+
+SAVED_PAGE_SIZE = 8
+
+
+@dataclass
+class ListReply:
+    toast: str
+    text: str
+    buttons: Buttons
+    changed: int | None = None  # offer whose status changed
+    locate: int | None = None  # offer whose original message the owner wants to find
+
+
+def _offer_link(row: sqlite3.Row) -> str:
+    company = f' — {escape(row["company"])}' if row["company"] else ""
+    return f'<a href="{escape(row["url"], quote=True)}">{escape(row["title"])}</a>{company}'
+
+
+def saved_view(
+    conn: sqlite3.Connection, page: int = 0, undo_id: int | None = None
+) -> tuple[str, Buttons]:
+    """One page of saved offers, each with its own row of action buttons."""
+    rows = db.offers_with_status(conn, OfferStatus.SAVED, limit=500)
+    pages = max(1, math.ceil(len(rows) / SAVED_PAGE_SIZE))
+    page = min(max(page, 0), pages - 1)
+    start = page * SAVED_PAGE_SIZE
+    lines = [f"<b>⭐ Zapisane</b> ({len(rows)})"]
+    buttons: Buttons = []
+    if rows:
+        lines.append("✅ aplikowałem · ⏭ pomiń · 🗑 usuń z listy · 🔎 znajdź w czacie\n")
+    else:
+        lines.append("Brak.")
+    for number, row in enumerate(rows[start : start + SAVED_PAGE_SIZE], start + 1):
+        score = f' · {row["score"]}/100' if row["score"] is not None else ""
+        lines.append(f"<b>{number}.</b> {_offer_link(row)}{score}")
+        buttons.append(
+            [
+                (f"{number} {icon}", f"l:{op}:{row['id']}:{page}")
+                for icon, op in (("✅", "a"), ("⏭", "s"), ("🗑", "d"), ("🔎", "f"))
+            ]
+        )
+    if pages > 1:
+        buttons.append(
+            [
+                ("◀", f"l:p:0:{(page - 1) % pages}"),
+                (f"{page + 1}/{pages}", f"l:p:0:{page}"),
+                ("▶", f"l:p:0:{(page + 1) % pages}"),
+            ]
+        )
+    if undo_id is not None:
+        buttons.append([("↩ Cofnij ostatnią zmianę", f"l:u:{undo_id}:{page}")])
+    return "\n".join(lines), buttons
+
+
+def handle_list_callback(conn: sqlite3.Connection, data: str) -> ListReply:
+    _, op, offer_id_str, page_str, *rest = data.split(":")
+    offer_id, page = int(offer_id_str), int(page_str)
+
+    def view(toast: str = "", changed: int | None = None) -> ListReply:
+        return ListReply(toast, *saved_view(conn, page, undo_id=changed), changed=changed)
+
+    row = db.get_offer_row(conn, offer_id)
+    if op == "p" or row is None:
+        return view()
+    stack = effective_statuses(conn, offer_id)
+    status = stack[-1][0]
+
+    if op == "f":
+        reply = view()
+        reply.locate = offer_id
+        return reply
+    if op == "u":
+        if status in (OfferStatus.NEW, OfferStatus.SHOWN):  # removed from the list
+            db.set_status(conn, offer_id, OfferStatus.SAVED)
+        elif len(stack) > 1 and stack[-2][0] == OfferStatus.SAVED:
+            db.set_status(conn, offer_id, OfferStatus.SAVED, reason=UNDO_REASON)
+        else:
+            return view("Nie ma czego cofnąć")
+        reply = view("Cofnięto")
+        reply.changed = offer_id
+        return reply
+
+    # The list may be old: act only on an offer that is still saved.
+    if status != OfferStatus.SAVED:
+        return view("Tej oferty nie ma już w zapisanych")
+    if op == "a":
+        db.set_status(conn, offer_id, OfferStatus.APPLIED)
+        return view(STATUS_LABELS[OfferStatus.APPLIED], changed=offer_id)
+    if op == "d":
+        db.set_status(conn, offer_id, OfferStatus(stack[-2][0]), reason=UNDO_REASON)
+        return view("Usunięta z zapisanych", changed=offer_id)
+    if op == "r" and rest and rest[0] in SKIP_REASONS:
+        db.set_status(conn, offer_id, OfferStatus.SKIPPED, reason=rest[0])
+        return view("Pominięta", changed=offer_id)
+    if op == "s":
+        reasons = [(label, f"l:r:{offer_id}:{page}:{code}") for code, label in SKIP_REASONS.items()]
+        keyboard = [reasons[i : i + 2] for i in range(0, len(reasons), 2)]
+        keyboard.append([("↩ Wróć do listy", f"l:p:0:{page}")])
+        return ListReply("", f"<b>Dlaczego pomijasz?</b>\n{_offer_link(row)}", keyboard)
+    return view()
+
+
+def _sync_offer_message(
+    conn: sqlite3.Connection, tg: TelegramClient, offer_id: int, edited: int
+) -> None:
+    """After a change made elsewhere, update the buttons under the offer's own message."""
+    row = db.get_offer_row(conn, offer_id)
+    if row is None or row["message_id"] in (None, edited):
+        return
+    status, reason = effective_statuses(conn, offer_id)[-1]
+    try:
+        tg.edit_buttons(row["message_id"], keyboard_for(offer_id, status, reason))
+    except TelegramError as exc:  # e.g. the owner deleted that message
+        log.warning("could not update the message of offer %d: %s", offer_id, exc)
+
+
+def _locate_offer(conn: sqlite3.Connection, tg: TelegramClient, offer_id: int) -> None:
+    """Reply to the offer's message: tapping the quote scrolls the chat to it."""
+    row = db.get_offer_row(conn, offer_id)
+    status, reason = effective_statuses(conn, offer_id)[-1]
+    tg.send_message(
+        f"🔎 {_offer_link(row)}\n<i>Stuknij cytat powyżej, aby przejść do oferty.</i>",
+        silent=True,
+        buttons=keyboard_for(offer_id, status, reason),
+        reply_to=row["message_id"],
+    )
+
+
 HELP = (
     "<b>Komendy</b>\n"
-    "/zapisane — zapisane oferty\n"
+    "/zapisane — zapisane oferty z przyciskami akcji\n"
     "/aplikowane — oferty, na które aplikowałeś\n"
     "/statystyki — podsumowanie statusów\n"
     "/status — stan agenta: źródła, błędy, koszt Claude'a\n"
@@ -153,10 +285,21 @@ def _offer_list(conn: sqlite3.Connection, status: OfferStatus, title: str) -> st
     return f"<b>{title}</b> ({len(rows)})\n" + "\n".join(lines)
 
 
+def _command_name(text: str) -> str:
+    return text.strip().split()[0].split("@")[0].lower() if text.strip() else ""
+
+
+def reply_for(conn: sqlite3.Connection, text: str) -> tuple[str, Buttons | None]:
+    """Answer to a typed command: message text and its buttons, if any."""
+    if _command_name(text) == "/zapisane":
+        return saved_view(conn)
+    return handle_command(conn, text), None
+
+
 def handle_command(conn: sqlite3.Connection, text: str) -> str:
-    command = text.strip().split()[0].split("@")[0].lower() if text.strip() else ""
+    command = _command_name(text)
     if command == "/zapisane":
-        return _offer_list(conn, OfferStatus.SAVED, "⭐ Zapisane")
+        return saved_view(conn)[0]
     if command == "/aplikowane":
         return _offer_list(conn, OfferStatus.APPLIED, "✅ Aplikowane")
     if command == "/statystyki":
@@ -180,15 +323,29 @@ def handle_update(conn: sqlite3.Connection, tg: TelegramClient, update: dict) ->
         if str(message.get("chat", {}).get("id")) != tg.chat_id:
             log.warning("ignoring callback from foreign chat")
             return
-        toast, buttons = handle_callback(conn, callback.get("data", ""))
+        data = callback.get("data", "")
+        if data.startswith("l:"):
+            reply = handle_list_callback(conn, data)
+            tg.answer_callback(callback["id"], reply.toast)
+            if reply.locate is not None:
+                _locate_offer(conn, tg, reply.locate)
+                return
+            tg.edit_text(message["message_id"], reply.text, buttons=reply.buttons)
+            if reply.changed is not None:
+                _sync_offer_message(conn, tg, reply.changed, message["message_id"])
+            return
+        toast, buttons = handle_callback(conn, data)
         tg.answer_callback(callback["id"], toast)
         if buttons:
             tg.edit_buttons(message["message_id"], buttons)
+            # The tap may come from a copy of the buttons (🔎 reply), not the offer itself.
+            _sync_offer_message(conn, tg, int(data.split(":")[1]), message["message_id"])
     elif message := update.get("message"):
         if str(message.get("chat", {}).get("id")) != tg.chat_id:
             log.warning("ignoring message from foreign chat")
             return
-        tg.send_message(handle_command(conn, message.get("text", "")), silent=True)
+        text, buttons = reply_for(conn, message.get("text", ""))
+        tg.send_message(text, silent=True, buttons=buttons)
 
 
 OFFSET_KEY = "telegram_update_offset"

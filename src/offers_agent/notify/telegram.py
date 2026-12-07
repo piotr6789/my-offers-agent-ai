@@ -49,10 +49,12 @@ class TelegramClient:
         *,
         silent: bool = False,
         buttons: list[list[tuple[str, str]]] | None = None,
+        reply_to: int | None = None,
     ) -> int:
         """Send an HTML message to the owner's chat; returns the message id.
 
         buttons: rows of (label, callback_data) pairs rendered as inline keyboard.
+        reply_to: message to quote; tapping the quote scrolls the chat to it.
         """
         payload: dict = {
             "chat_id": self._chat_id,
@@ -63,6 +65,11 @@ class TelegramClient:
         }
         if buttons:
             payload["reply_markup"] = _keyboard(buttons)
+        if reply_to is not None:
+            payload["reply_parameters"] = {
+                "message_id": reply_to,
+                "allow_sending_without_reply": True,
+            }
         return self._call("sendMessage", payload)["message_id"]
 
     def edit_text(

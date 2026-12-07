@@ -154,6 +154,7 @@ def score_pending(
     stats = ScoreStats()
     calls_key = DAILY_CALLS_KEY.format(date=datetime.now(UTC).date().isoformat())
     calls = int(db.kv_get(conn, calls_key) or 0)
+    adjustments = db.score_adjustments(conn)
     for offer_id, attempts, offer in db.pending_scoring(conn):
         assessment = None
         if assess is not None:
@@ -176,7 +177,7 @@ def score_pending(
                 if attempts + 1 < MAX_SCORE_ATTEMPTS:
                     stats.deferred += 1
                     continue
-        verdict = apply_rules(assessment, offer, rates)
+        verdict = apply_rules(assessment, offer, rates, adjustments)
         db.save_score(
             conn,
             offer_id,
@@ -219,7 +220,7 @@ def reconsider_top_companies(
         data.setdefault("main_stack", "other")  # assessments made before the field existed
         assessment = Assessment.model_validate(data)
         offer = db._row_to_offer(db.offer_with_sighting(conn, row["id"]))
-        verdict = apply_rules(assessment, offer, rates)
+        verdict = apply_rules(assessment, offer, rates, db.score_adjustments(conn))
         if verdict.reject_reason:
             continue
         db.save_score(

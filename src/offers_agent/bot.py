@@ -11,25 +11,15 @@ import time
 from dataclasses import dataclass
 from html import escape
 
-from offers_agent import db, health
+from offers_agent import db, feedback, health
 from offers_agent.config import load_settings
-from offers_agent.models import OfferStatus
+from offers_agent.models import SKIP_REASONS, OfferStatus
 from offers_agent.notify.telegram import TelegramClient, TelegramError
 from offers_agent.sources import source_names
 
 log = logging.getLogger(__name__)
 
 Buttons = list[list[tuple[str, str]]]
-
-SKIP_REASONS = {
-    "rate": "💰 Za niska stawka",
-    "fulltime": "⏰ Pełny etat / nie B2B",
-    "tech": "🧩 Technologia",
-    "company": "🏢 Firma",
-    "mode": "📍 Tryb / lokalizacja",
-    "level": "🎚 Poziom",
-    "other": "❓ Inny",
-}
 
 # Callback action code -> status it sets.
 TRANSITIONS = {
@@ -268,6 +258,7 @@ HELP = (
     "/zapisane — zapisane oferty z przyciskami akcji\n"
     "/aplikowane — oferty, na które aplikowałeś\n"
     "/statystyki — podsumowanie statusów\n"
+    "/raport — ranking źródeł, Twoje decyzje i propozycje korekt\n"
     "/status — stan agenta: źródła, błędy, koszt Claude'a\n"
     "/pomoc — ta lista"
 )
@@ -293,6 +284,8 @@ def reply_for(conn: sqlite3.Connection, text: str) -> tuple[str, Buttons | None]
     """Answer to a typed command: message text and its buttons, if any."""
     if _command_name(text) == "/zapisane":
         return saved_view(conn)
+    if _command_name(text) == "/raport":
+        return feedback.build_report(conn)
     return handle_command(conn, text), None
 
 
@@ -324,6 +317,11 @@ def handle_update(conn: sqlite3.Connection, tg: TelegramClient, update: dict) ->
             log.warning("ignoring callback from foreign chat")
             return
         data = callback.get("data", "")
+        if data.startswith("fb:"):
+            tg.answer_callback(callback["id"], feedback.handle_callback(conn, data))
+            text, buttons = feedback.build_report(conn)
+            tg.edit_text(message["message_id"], text, buttons=buttons)
+            return
         if data.startswith("l:"):
             reply = handle_list_callback(conn, data)
             tg.answer_callback(callback["id"], reply.toast)

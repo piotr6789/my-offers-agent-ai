@@ -20,7 +20,7 @@ from typing import Any, Literal
 import anthropic
 from pydantic import BaseModel, Field
 
-from offers_agent.models import Offer
+from offers_agent.models import STACK_LABELS, Offer
 from offers_agent.top_companies import top_company
 from offers_agent.rates import MIN_HOURLY_PLN, hourly_pln
 
@@ -278,8 +278,17 @@ def effective_workload(a: Assessment) -> str:
     return "full_time_negotiable" if a.workload == "full_time_negotiable" else "full_time"
 
 
-def apply_rules(a: Assessment | None, offer: Offer, rates: dict[str, float]) -> Verdict:
-    """Owner's criteria (docs/REQUIREMENTS.md) applied to an assessment."""
+def apply_rules(
+    a: Assessment | None,
+    offer: Offer,
+    rates: dict[str, float],
+    adjustments: dict[str, int] | None = None,
+) -> Verdict:
+    """Owner's criteria (docs/REQUIREMENTS.md) applied to an assessment.
+
+    `adjustments` are the score corrections the owner approved (main stack -> points);
+    they change the score only, never the rejection.
+    """
     v = Verdict()
     if offer.is_foreign:
         v.labels.append("🌍 Zagraniczna")
@@ -379,7 +388,11 @@ def apply_rules(a: Assessment | None, offer: Offer, rates: dict[str, float]) -> 
     if a.b2b_possible == "unknown":
         v.labels.append("⚠️ Niepewne: B2B")
 
-    v.score = max(0, a.fit_score - penalty)
+    correction = (adjustments or {}).get(a.main_stack, 0)
+    if correction:
+        stack = STACK_LABELS.get(a.main_stack, a.main_stack)
+        v.labels.append(f"📊 Korekta z Twoich decyzji: {correction:+d} ({stack})")
+    v.score = min(100, max(0, a.fit_score - penalty + correction))
     return v
 
 

@@ -5,6 +5,39 @@ from datetime import datetime
 from enum import StrEnum
 
 
+# Display names shared by the bot, the offer messages and the reports.
+SKIP_REASONS = {
+    "rate": "💰 Za niska stawka",
+    "fulltime": "⏰ Pełny etat / nie B2B",
+    "tech": "🧩 Technologia",
+    "company": "🏢 Firma",
+    "mode": "📍 Tryb / lokalizacja",
+    "level": "🎚 Poziom",
+    "other": "❓ Inny",
+}
+
+SOURCE_LABELS = {
+    "justjoin": "Just Join IT",
+    "nofluffjobs": "No Fluff Jobs",
+    "solidjobs": "Solid.jobs",
+    "linkedin": "LinkedIn",
+    "pracuj": "Pracuj.pl",
+    "bulldogjob": "Bulldogjob",
+    "theprotocol": "theprotocol.it",
+    "indeed": "Indeed",
+    "useme": "Useme",
+}
+STACK_LABELS = {
+    "dotnet": ".NET",
+    "frontend": "Frontend",
+    "ai_llm": "AI/LLM",
+    "python": "Python",
+    "jvm": "Java/JVM",
+    "data": "Dane",
+    "other": "Inne",
+}
+
+
 class OfferStatus(StrEnum):
     NEW = "new"
     SHOWN = "shown"

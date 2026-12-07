@@ -9,7 +9,7 @@ from html import escape
 
 import httpx
 
-from offers_agent import bot, db, gems, health, quiet
+from offers_agent import bot, db, feedback, gems, health, quiet
 from offers_agent.config import ConfigError, load_settings
 from offers_agent.http import PoliteClient
 from offers_agent.models import OfferStatus
@@ -92,6 +92,8 @@ def _weekly_review(conn, telegram: TelegramClient) -> None:
     else:
         lines.append("Brak — reguły niczego wartościowego nie wycięły.")
     telegram.send_message("\n".join(lines), silent=True)
+    report, buttons = feedback.build_report(conn, now)
+    telegram.send_message(report, silent=True, buttons=buttons)
     db.kv_set(conn, REVIEW_KEY, now.isoformat())
 
 

@@ -32,6 +32,7 @@ SOURCE_FAIL_THRESHOLD = 3
 STALE_AFTER = {
     "justjoin": timedelta(hours=12),
     "nofluffjobs": timedelta(hours=24),
+    "czyjesteldorado": timedelta(hours=24),
 }
 DEFAULT_STALE_AFTER = timedelta(hours=72)
 # While a source stays without new offers, the owner is reminded this often.

@@ -49,7 +49,7 @@ automatically on every merge to `main`.
 | Stage | Scope | State |
 |---|---|---|
 | 0. Foundation | Repo, docs, data model, SQLite, Docker, `.env` | Done |
-| 1. Direct sources | justjoin.it, nofluffjobs.com, solid.jobs via sitemaps / listings + JSON-LD | Done |
+| 1. Direct sources | justjoin.it, nofluffjobs.com, solid.jobs, czyjesteldorado.pl via sitemaps / listings + JSON-LD | Done |
 | 2. Telegram workflow | Status buttons, skip reasons, undo, `/zapisane` `/aplikowane` `/statystyki` | Done |
 | 3. Deduplication | Canonical URLs, company/title keys, fuzzy titles, reposts, "also on" | Done |
 | 4. LLM scoring | Claude structured output, owner's rules, penalties, labels, model veto, weekly review | Done |
@@ -125,6 +125,7 @@ More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md),
 | justjoin.it | Newest listing + daily sitemap, JobPosting JSON-LD | Full |
 | nofluffjobs.com | Category listings, JSON-LD | Full |
 | solid.jobs | Offers sitemap, JSON-LD | Full |
+| czyjesteldorado.pl | Aggregator (job boards, career pages, ATS); job sitemaps, JSON-LD | Full |
 | bulldogjob.pl | Discovered from alert e-mails, offer page JSON-LD | Full |
 | pracuj.pl | Alert e-mails (pages behind anti-bot) | Header + salary |
 | LinkedIn | Alert e-mails (automated access forbidden) | Header |

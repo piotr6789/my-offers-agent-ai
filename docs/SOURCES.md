@@ -16,6 +16,7 @@ endpoints disallowed in robots.txt (e.g. `/api/`). Sites that block plain HTTP g
 | **justjoin.it** | IT | offers allowed, `/api/` disallowed | ✅ 200 | ✅ title, company, `employmentType`, salary (min/max, unit), location, `validThrough` | sitemap `active-jobs/part0.xml` (~10.8k offers, `lastmod`) | **MVP candidate #1** |
 | **nofluffjobs.com** | IT | offers (`/pl/job/...`) allowed, `/api/` + `/posting/` disallowed | ✅ 200 | ✅ very rich: `employmentType` (e.g. CONTRACTOR), salary incl. per-day, skills, seniority, location | category listing pages (20 offers/page), no sitemap in robots | **Fetcher #2** |
 | **solid.jobs** | IT | everything allowed | ✅ 200 | ✅ `employmentType`, salary, skills, experience | `sitemap-offers.xml` (~3.8k, `lastmod`) | **Fetcher #3** — ToS has no scraping clause |
+| **czyjesteldorado.pl** | IT aggregator (~29k offers from boards, career pages, ATS; ~1500 new/day) | `Allow: /`, `/api/` and `/redirect/` disallowed (outbound apply links), crawl-delay only for SEO bots | ✅ 200 | ✅ title, description, `datePosted`, company, location, `jobLocationType`, `employmentType`, `baseSalary` (min/max, unit) when the offer has one | sitemap index → `sitemap/jobs/1..4.xml` (~5000 offers each, ascending ids); no ETag | **Fetcher #4** (added 2026-12-09); no automated-access clause found in the terms of use, privacy policy or about page; also advertises an MCP server (`/_mcp`, needs a session; not used) |
 | theprotocol.it | IT | allowed | ❌ 403 (anti-bot) | — | — | Email alerts |
 | pracuj.pl | general (big IT section) | offers allowed | ❌ 403 (Cloudflare, re-checked 2026-12-01) | — | — | **Email alerts, header only** |
 | bulldogjob.pl | IT | mostly allowed (`/feeds` disallowed); `/companies/jobs/` allowed | ✅ 200 on offer pages (re-checked 2026-12-01; was 403) | ✅ JobPosting JSON-LD | none used | **Email alerts for discovery + offer page fetch** (full description) |
@@ -65,6 +66,13 @@ requirements). Paginate category listings relevant to the owner's stack.
 ### solid.jobs
 `sitemap-offers.xml` with `lastmod` + JSON-LD on offer pages (`employmentType:
 CONTRACTOR`, salary, skills). Same pattern as justjoin.
+
+### czyjesteldorado.pl
+Aggregator that also indexes employer career pages and ATS systems, so it shows offers
+that appear on no job board. Each offer page names its original source ("Źródło: …"),
+so many are duplicates of boards we already read; deduplication links them. Only the
+last sitemap part gets new offers each cycle, older parts are re-read every 6 h. The
+`/redirect/` apply links are never requested.
 
 ### Blocked boards (theprotocol, pracuj, bulldogjob, useme, indeed)
 Plain HTTP gets 403 from anti-bot protection. Bypassing it (headless browser stealth,

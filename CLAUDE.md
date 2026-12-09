@@ -6,7 +6,7 @@ Guidance for Claude Code when working in this repository.
 
 A 24/7 job-offer agent for a single user (the owner). It looks for B2B programming
 contracts matching the owner's private criteria (kept in the gitignored
-`docs/CRITERIA.private.md` and `profile/profile.md`, never in the repo). It polls
+`docs/CRITERIA.private.md`, `profile/criteria.json`/`.md` and `profile/profile.md`, never in the repo). It polls
 job boards and email alerts, normalizes offers into one model, deduplicates them, drops
 only offers that clearly violate critical criteria, scores the rest with an LLM and
 pushes them to Telegram in the order they were found. The owner decides and applies
@@ -67,6 +67,8 @@ later polls fetch and deliver only URLs not seen before.
 | `src/offers_agent/rates.py` | NBP exchange rates, any rate → PLN/h |
 | `src/offers_agent/quiet.py` | Quiet hours 23:00–08:30 Warsaw, sound rule (80+), last night window |
 | `profile/profile.md` | Candidate profile sent to the LLM — local only (gitignored), see `profile.example.md` |
+| `profile/criteria.json`, `profile/criteria.md` | The owner's private criteria (thresholds, bonuses, stack lists, top companies; criteria in words for the prompt) — local only, examples `criteria.example.*` |
+| `src/offers_agent/criteria.py` | `Criteria` model and loader; neutral defaults when the files are missing |
 | `src/offers_agent/pipeline.py` | `poll_source` (discover → fetch new → dedup → store → pre-filter), `score_pending`, `deliver_pending`, `refresh_messages` |
 | `src/offers_agent/health.py` | Stateful alerts, LLM cost tracking, daily report, poller watchdog |
 | `src/offers_agent/feedback.py` | Weekly report: source ranking, decision summary, owner-approved score corrections |
@@ -104,7 +106,8 @@ answered, update the relevant doc in the same PR as the change.
   addresses (personal, work or the alerts mailbox), Telegram chat ids / bot handles, real
   offers or e-mails from the owner's mailbox (use invented fixtures), employer names, **the owner's exact job criteria** (rate thresholds, workload rules,
   technology lists, work-mode rules, alert queries, top-company list contents): they go in
-  the gitignored `docs/CRITERIA.private.md`, docs and PRs only say that criteria exist.
+  the gitignored `profile/criteria.json`/`.md` (and notes in `docs/CRITERIA.private.md`);
+  code, tests, docs and PRs use neutral or invented values and only say that criteria exist.
   Before every commit read the diff for these; `tests/test_repo_safety.py` is only a safety
   net. Git identity is the noreply address. If something leaks, rotate the secret first,
   then rewrite history — deleting the file in a new commit is not enough.

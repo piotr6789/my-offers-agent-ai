@@ -47,9 +47,9 @@ owner did with it.
 
 The exact criteria (contract, workload, rate thresholds, technologies, work mode,
 languages, top-company list) are the owner's private data and are **not** kept in this
-public repository. They live in the gitignored `docs/CRITERIA.private.md`, in the
-gitignored candidate profile `profile/profile.md` and in the rules in
-`src/offers_agent/scoring.py`. Principles that do not reveal them:
+public repository. They live in the gitignored `profile/criteria.json` (numbers, lists), `profile/criteria.md`
+(in words, for the LLM), `docs/CRITERIA.private.md` (notes) and the candidate profile
+`profile/profile.md`; `src/offers_agent/scoring.py` only holds the rule logic. Principles that do not reveal them:
 
 - Hard rules reject only definite violations; "unknown" never rejects.
 - The model may veto a rejection with a concrete reason from the offer text; the score

@@ -139,7 +139,9 @@ Research, `robots.txt` findings and verdicts for 19 boards: [`docs/SOURCES.md`](
 The owner's exact criteria (contract, workload, rates, technologies, work mode) are
 private and kept out of this public repository. Conceptually: the LLM reads each offer
 into a strict schema, tested code rules reject definite violations, and the score
-rewards what the owner prefers. The agent only reports; the owner decides and applies.
+rewards what the owner prefers. The numbers live in `profile/criteria.json` and the wording in
+`profile/criteria.md` (both gitignored; examples with invented values are committed). The
+agent only reports; the owner decides and applies.
 
 ## What the owner gets on Telegram
 
@@ -204,6 +206,8 @@ python -m venv .venv
 .\.venv\Scripts\python -m pytest -q
 copy .env.example .env                               # fill in tokens, never commit
 copy profile\profile.example.md profile\profile.md   # anonymized candidate profile
+copy profile\criteria.example.json profile\criteria.json   # your thresholds and lists (private)
+copy profile\criteria.example.md profile\criteria.md       # your criteria in words, for the LLM
 
 .\.venv\Scripts\offers-agent check-telegram          # test message
 .\.venv\Scripts\offers-agent poll --no-notify        # one cycle, store only (no Telegram, no LLM)

@@ -8,15 +8,15 @@ from offers_agent.pipeline import poll_source, score_pending
 from tests.test_pipeline import FakeSource
 from tests.test_scoring import assessment
 
-# title -> assessment overrides; every offer is hybrid outside Poznań, so all are rejected by rules.
+# title -> assessment overrides; every offer is hybrid outside the allowed city, so all are rejected by rules.
 CASES = {
-    "NET 150 fit 70": dict(main_stack="dotnet", b2b_rate_max=150, fit_score=70),
+    "NET 110 fit 70": dict(main_stack="dotnet", b2b_rate_max=110, fit_score=70),
     "Python 160": dict(main_stack="python", b2b_rate_max=160, fit_score=90),
-    "Frontend 137 fit 85": dict(main_stack="frontend", b2b_rate_max=137, fit_score=85),
-    "Frontend 137 fit 60": dict(main_stack="frontend", b2b_rate_max=137, fit_score=60),
-    "AI 200 fit 50": dict(main_stack="ai_llm", b2b_rate_max=200, fit_score=50),
-    "NET no B2B": dict(main_stack="dotnet", b2b_rate_max=180, b2b_possible="unknown"),
-    "NET 120": dict(main_stack="dotnet", b2b_rate_max=120, fit_score=95),
+    "JVM 93 fit 90": dict(main_stack="jvm", b2b_rate_max=93, fit_score=90),
+    "JVM 93 fit 60": dict(main_stack="jvm", b2b_rate_max=93, fit_score=60),
+    "JVM 150 fit 50": dict(main_stack="jvm", b2b_rate_max=150, fit_score=50),
+    "NET no B2B": dict(main_stack="dotnet", b2b_rate_max=180, b2b_possible="no"),
+    "NET 80": dict(main_stack="dotnet", b2b_rate_max=80, fit_score=95),
     "NET entry level": dict(main_stack="dotnet", b2b_rate_max=150, seniority="junior"),
     "NET German": dict(main_stack="dotnet", b2b_rate_max=150, other_required_language="German"),
     "Data 220": dict(main_stack="data", b2b_rate_max=220, fit_score=80),
@@ -47,10 +47,10 @@ def conn(tmp_path):
 
 def test_select_gems_applies_the_owner_rules_and_order(conn):
     picked = gems.select_gems(conn)
-    # 140+ first (by fit, then rate), then the 135-139 band only with fit >= 80.
-    assert [g.title for g in picked] == ["NET 150 fit 70", "AI 200 fit 50", "Frontend 137 fit 85"]
-    assert [g.stack for g in picked] == [".NET", "AI/LLM", "frontend"]
-    assert picked[0].reason == "hybryda poza Poznaniem"
+    # Upper band first (by fit, then rate), then the softer band only with a high fit.
+    assert [g.title for g in picked] == ["NET 110 fit 70", "JVM 150 fit 50", "JVM 93 fit 90"]
+    assert [g.stack for g in picked] == [".NET", "JVM", "JVM"]
+    assert picked[0].reason == "hybryda poza dozwolonym miastem"
 
 
 def test_at_most_three_gems(conn):
@@ -64,7 +64,7 @@ def test_at_most_three_gems(conn):
         {},
     )
     picked = gems.select_gems(conn)
-    assert len(picked) == 3 and "Frontend 137 fit 85" not in [g.title for g in picked]
+    assert len(picked) == 3 and "JVM 93 fit 90" not in [g.title for g in picked]
 
 
 def test_old_assessments_without_main_stack_are_ignored(conn):
@@ -79,10 +79,10 @@ def test_gems_older_than_lookback_are_ignored(conn):
 
 def test_report_lines():
     assert "dziś brak" in gems.report_lines([])[0]
-    gem = gems.Gem(1, "Senior .NET <Dev>", "Acme", 140, 160, 80, ".NET", "pełny etat")
+    gem = gems.Gem(1, "Senior .NET <Dev>", "Acme", 100, 160, 80, ".NET", "pełny etat")
     lines = gems.report_lines([gem])
     assert "Perełki dnia: 1" in lines[0]
-    assert lines[1] == "• Senior .NET &lt;Dev&gt; (Acme) — 140–160 PLN/h, .NET"
+    assert lines[1] == "• Senior .NET &lt;Dev&gt; (Acme) — 100–160 PLN/h, .NET"
 
 
 class FakeTelegram:
@@ -108,7 +108,7 @@ def test_gems_are_sent_with_buttons_once_with_the_daily_report(conn, monkeypatch
     assert "Stan agenta" in report[0] and "Perełki dnia: 3" in report[0] and report[1]
     assert len(gem_messages) == 3
     text, silent, buttons = gem_messages[0]
-    assert text.startswith("💎 <b>Perełka</b> — .NET, 150 PLN/h B2B")
+    assert text.startswith("💎 <b>Perełka</b> — .NET, 110 PLN/h B2B")
     assert "⭐ <b>70/100</b>" in text and silent and buttons
     sent_ids = conn.execute("SELECT COUNT(*) FROM offers WHERE gem_at IS NOT NULL "
                             "AND notified_at IS NOT NULL AND status = 'shown'").fetchone()[0]

@@ -49,7 +49,8 @@ Split of responsibilities: **the LLM only reads the offer, code decides.**
    other required language, stack fit (match / open / partial / none), `main_stack`,
    `has_frontend_framework` (Angular/React/Vue part of the role), `uses_azure`, pure DevOps,
    `fit_score` 0–100 and a Polish one-line summary. "unknown"/null when not stated.
-   The system prompt = instructions + `profile/profile.md`, cached (`cache_control`).
+   The system prompt = instructions + `profile/criteria.md` + `profile/profile.md`, cached
+   (`cache_control`).
 3. `apply_rules` turns the assessment into a verdict using the owner's criteria
    (`REQUIREMENTS.md`): rejections only on definite values (never on "unknown"); penalties
    penalties for foreign location, hybrid/on-site and high language level (cumulative,

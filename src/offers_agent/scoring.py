@@ -20,26 +20,17 @@ from typing import Any, Literal
 import anthropic
 from pydantic import BaseModel, Field
 
+from offers_agent import criteria
 from offers_agent.models import STACK_LABELS, Offer
+from offers_agent.rates import hourly_pln
 from offers_agent.top_companies import top_company
-from offers_agent.rates import FULL_TIME_MIN_HOURLY_PLN, MIN_HOURLY_PLN, hourly_pln
 
 log = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "claude-haiku-5-5"
-FOREIGN_PENALTY = 15
-HYBRID_PENALTY = 15
-ENGLISH_C1_PENALTY = 15
-MAX_OFFICE_DAYS_PER_MONTH = 2
 TOP_COMPANY_LABEL = "🏆 Firma nie do odrzucenia"
 HEADER_ONLY_LABEL = "📧 Tylko nagłówek z alertu — sprawdź wymiar, umowę i tryb pracy"
 FULL_TIME_HOURS_PER_WEEK = 40  # anything below a 40 h full-time job counts as part time
-PART_TIME_BONUS = 20  # part time is what the owner prefers most; added to the score
-AZURE_BONUS = 5  # Azure next to a target stack
-# Full-time offers are accepted only for these stacks (part time accepts any stack that
-# relates to the profile, including Python alone). Python counts only next to a frontend
-# framework; AI/LLM roles are fine in any language.
-FULL_TIME_STACKS = ("dotnet", "frontend", "ai_llm")
 MAX_DESCRIPTION_CHARS = 20_000
 
 
@@ -109,6 +100,12 @@ class Assessment(BaseModel):
             "(also as part of a fullstack role, with any backend language)."
         )
     )
+    python_centric: bool = Field(
+        description=(
+            "The role's programming language is Python - alone, with AI/ML/LLM work, or with "
+            "data work - and the role involves neither .NET/C# nor a frontend framework."
+        )
+    )
     uses_azure: bool = Field(description="The offer asks for or clearly uses Microsoft Azure.")
     pure_devops_or_infra: bool = Field(
         description="Role is DevOps/SRE/cloud-infrastructure without application development."
@@ -129,29 +126,12 @@ class Assessment(BaseModel):
 
 
 INSTRUCTIONS = """\
-You assess job offers for one candidate who looks for a B2B programming contract, either
-part time (preferred) or full time. Read the offer and fill every field of the schema
-from the offer text only. Use "unknown"/null when the offer does not say it - never guess.
-
-Scoring (fit_score, 0-100) - how attractive the offer is for this candidate:
-- Technology: full-time targets are .NET backend, frontend (Angular/React/Vue, one or
-  several), fullstack (.NET or Python + Angular/React/Vue) and AI/LLM developer roles in any
-  language (the candidate has a master's degree in AI and Python/ML experience). Azure next
-  to any of these is a plus. Python alone (without frontend or AI) is a weaker fit for full
-  time, but fine for part time. Offers like "Java, Kotlin or other backend technology" and
-  database-centric roles with an optional .NET or Python fit.
-- Strong plus: flexible working hours, fully remote.
-- Minus: hybrid work, high English requirements, roles far from the candidate's stack.
-- Do NOT add or remove points for part time vs. full time - code adds a bonus for part time.
-- Do NOT lower the score for required years of experience.
-- Do not apply penalties for rates, foreign location or contract type - code does that.
-
-The candidate's criteria (code rejects offers that clearly break them):
-- B2B contract only (freelance invoiced as B2B is fine).
-- Any workload is accepted. Part time (anything below full time, e.g. 0.5, 0.75, 0.8, 0.9
-  FTE) is preferred; an offer that does not state its workload is treated as full time.
-- Full-time offers need a rate of at least 120 PLN/h net B2B and a target stack (above);
-  part-time offers need at least 80 PLN/h and any stack that relates to the profile.
+You assess job offers for one candidate. Read the offer and fill every field of the
+schema from the offer text only. Use "unknown"/null when the offer does not say it - never
+guess. fit_score (0-100) says how attractive the offer is for this candidate, judged by
+the candidate's criteria and preferences below. Do NOT add or remove points for workload,
+rate, foreign location or contract type, and do NOT lower the score for required years
+of experience - code handles those.
 
 Reading the workload - it is rarely written as "part-time"; recognise any form, in Polish
 or English, and fill workload, hours_per_week and workload_evidence:
@@ -166,12 +146,10 @@ or English, and fill workload, hours_per_week and workload_evidence:
   Only fewer hours count: "full-time contract, choose UoP or B2B", "forma współpracy do
   wyboru" or flexible start/end times of the working day are NOT negotiable workload.
   Without such a fragment to quote in workload_evidence, never answer full_time_negotiable.
-- Rate (net B2B, any currency): see the thresholds above; without a rate, mid level or higher.
-- Remote, or hybrid in Poznan with at most 1-2 office days per month. No on-site work.
-- English up to B2 (C1+ is a minus); no other required foreign language.
-- No pure DevOps/SRE/infrastructure roles; technologies must relate to the profile.
-- main_stack and has_frontend_framework decide full-time eligibility: fill them carefully
-  (e.g. "Python + React" fullstack -> has_frontend_framework true).
+- Fill main_stack, has_frontend_framework, python_centric and uses_azure carefully
+  (e.g. "Python + React" fullstack -> has_frontend_framework true; a role whose language
+  is Python without .NET or a frontend framework -> python_centric true): code rules
+  depend on them.
 
 Exceptions: if an offer seems to break a criterion but could still be worth the
 candidate's attention (vague or negotiable terms, "rate open for experienced people",
@@ -182,12 +160,17 @@ break a criterion, and never just because the fit is good: the decision must res
 what the offer says, not on fit_score. Do not use it for a workload that is not stated
 or for a technology that is merely "maybe".
 
-Candidate profile:
+The candidate's criteria and preferences:
 """
 
 
 def build_system_prompt(profile_path: Path) -> str:
-    return INSTRUCTIONS + profile_path.read_text(encoding="utf-8")
+    return (
+        INSTRUCTIONS
+        + criteria.current().prompt_text
+        + "\n\nCandidate profile:\n"
+        + profile_path.read_text(encoding="utf-8")
+    )
 
 
 def offer_prompt(offer: Offer) -> str:
@@ -305,6 +288,7 @@ def apply_rules(
     `adjustments` are the score corrections the owner approved (main stack -> points);
     they change the score only, never the rejection.
     """
+    c = criteria.current()
     v = Verdict()
     if offer.is_foreign:
         v.labels.append("🌍 Zagraniczna")
@@ -334,32 +318,48 @@ def apply_rules(
     full_time_rules = (
         needs_description and top is None and workload in ("full_time", "unspecified")
     )
-    stack_ok = a.main_stack in FULL_TIME_STACKS or (
-        a.main_stack == "python" and a.has_frontend_framework
+    python_role = (
+        a.python_centric or a.main_stack == "python"
+    ) and not a.has_frontend_framework
+    stack_ok = (
+        not c.full_time_stacks
+        or a.main_stack in c.full_time_stacks
+        or (a.main_stack == "python" and a.has_frontend_framework)
+    )
+    clearly_part_time = workload == "part_time" and bool(
+        a.hours_per_week is not None or a.workload_evidence or "part_time" in offer.contract_types
     )
     rejects = [
         (needs_description and a.b2b_possible == "no", "brak umowy B2B"),
         (
-            full_time_rules and best_rate is not None and best_rate < FULL_TIME_MIN_HOURLY_PLN,
-            "pełny etat: stawka poniżej 120 PLN/h",
+            full_time_rules and best_rate is not None and best_rate < c.min_hourly_full_time,
+            f"pełny etat: stawka poniżej {c.min_hourly_full_time:g} PLN/h",
         ),
         (
-            full_time_rules and not stack_ok,
-            "pełny etat: technologia poza celami (.NET, frontend, fullstack, AI)",
+            c.python_roles_need_part_time and python_role and not clearly_part_time,
+            "technologia wymaga jednoznacznego niepełnego etatu",
         ),
-        (best_rate is not None and best_rate < MIN_HOURLY_PLN, "stawka poniżej 80 PLN/h"),
+        (
+            full_time_rules and not stack_ok
+            and not (c.python_roles_need_part_time and python_role),
+            "pełny etat: technologia spoza listy docelowych",
+        ),
+        (
+            best_rate is not None and best_rate < c.min_hourly_part_time,
+            f"stawka poniżej {c.min_hourly_part_time:g} PLN/h",
+        ),
         (best_rate is None and a.seniority in ("intern", "junior"), "junior bez podanej stawki"),
         (needs_description and a.work_mode == "onsite", "praca stacjonarna"),
         (
             needs_description and a.work_mode == "hybrid" and a.office_city is not None
-            and "pozna" not in a.office_city.lower(),
-            "hybryda poza Poznaniem",
+            and not (c.hybrid_city_keyword and c.hybrid_city_keyword in a.office_city.lower()),
+            "hybryda poza dozwolonym miastem",
         ),
         (
             needs_description and a.work_mode == "hybrid"
             and a.office_days_per_month is not None
-            and a.office_days_per_month > MAX_OFFICE_DAYS_PER_MONTH,
-            "hybryda częściej niż 2 dni w miesiącu",
+            and a.office_days_per_month > c.max_office_days_per_month,
+            f"hybryda częściej niż {c.max_office_days_per_month:g} dni w miesiącu",
         ),
         (a.other_required_language is not None, f"wymagany język: {a.other_required_language}"),
         (a.pure_devops_or_infra, "czysty DevOps / infrastruktura"),
@@ -378,26 +378,29 @@ def apply_rules(
 
     penalty = 0
     if offer.is_foreign:
-        penalty += FOREIGN_PENALTY
+        penalty += c.foreign_penalty
     if needs_description and a.work_mode in ("hybrid", "onsite"):
-        # On-site and non-Poznań hybrid only get here as model-vetoed exceptions.
-        penalty += HYBRID_PENALTY
+        # On-site and hybrid outside the allowed city only get here as model-vetoed exceptions.
+        penalty += c.hybrid_penalty
         city = a.office_city or "?"
         if a.work_mode == "onsite":
             v.labels.append(f"🏢 Stacjonarnie: {city}")
-        elif "pozna" in city.lower() or a.office_city is None:
-            v.labels.append("🏢 Hybryda Poznań")
+        elif a.office_city is None or (
+            c.hybrid_city_keyword and c.hybrid_city_keyword in city.lower()
+        ):
+            v.labels.append(f"🏢 Hybryda {c.hybrid_city_name}".strip())
         else:
             v.labels.append(f"🏢 Hybryda: {city}")
         if a.work_mode == "hybrid" and (a.office_days_per_month is None or a.office_city is None):
             v.labels.append("⚠️ Niepewne: częstotliwość biura")
     if a.english_level in ("c1", "c2"):
-        penalty += ENGLISH_C1_PENALTY
+        penalty += c.english_c1_penalty
         v.labels.append("🇬🇧 Angielski C1+")
 
     if workload == "part_time":
         hours = f" (~{a.hours_per_week:g} h/tydz.)" if a.hours_per_week else ""
-        v.labels.append(f"⏱ Niepełny etat{hours}, +{PART_TIME_BONUS} pkt")
+        bonus_text = f", +{c.part_time_bonus} pkt" if c.part_time_bonus else ""
+        v.labels.append(f"⏱ Niepełny etat{hours}{bonus_text}")
     elif workload == "full_time_negotiable":
         v.labels.append("⏱ Pełny etat, możliwy niepełny")
     if a.workload_evidence and workload in ("part_time", "full_time_negotiable"):
@@ -409,9 +412,9 @@ def apply_rules(
     if a.b2b_possible == "unknown":
         v.labels.append("⚠️ Niepewne: B2B")
 
-    bonus = PART_TIME_BONUS if workload == "part_time" else 0
-    if a.uses_azure and stack_ok:
-        bonus += AZURE_BONUS
+    bonus = c.part_time_bonus if workload == "part_time" else 0
+    if a.uses_azure and stack_ok and c.azure_bonus:
+        bonus += c.azure_bonus
         v.labels.append("☁️ Azure")
     correction = (adjustments or {}).get(a.main_stack, 0)
     if correction:

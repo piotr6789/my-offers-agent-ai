@@ -40,7 +40,7 @@ jobs:
       - name: Check production folder
         run: |
           if (-not $env:AGENT_HOME) { throw "Repository variable AGENT_HOME is not set" }
-          foreach ($p in ".env", "data", "profile\profile.md") {
+          foreach ($p in ".env", "data", "profile\profile.md", "profile\criteria.json") {
             if (-not (Test-Path (Join-Path $env:AGENT_HOME $p))) { throw "Missing $p in $env:AGENT_HOME" }
           }
 

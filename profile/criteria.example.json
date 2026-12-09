@@ -1,0 +1,21 @@
+{
+  "min_hourly_part_time": 30,
+  "min_hourly_full_time": 45,
+  "part_time_bonus": 10,
+  "azure_bonus": 3,
+  "foreign_penalty": 10,
+  "hybrid_penalty": 10,
+  "english_c1_penalty": 10,
+  "hybrid_city_keyword": "springfield",
+  "hybrid_city_name": "Springfield",
+  "max_office_days_per_month": 3,
+  "full_time_stacks": ["dotnet", "jvm"],
+  "python_roles_need_part_time": false,
+  "gem_rate": 100,
+  "soft_gem_rate": 90,
+  "soft_gem_min_fit": 85,
+  "gem_stacks": {"dotnet": ".NET", "jvm": "JVM"},
+  "top_companies": {
+    "Example Corp": ["example corp", "=example"]
+  }
+}

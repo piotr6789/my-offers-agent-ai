@@ -205,30 +205,33 @@ RECONSIDER_LOOKBACK = timedelta(days=7)
 def reconsider_rejected(
     conn: sqlite3.Connection, rates: dict[str, float], now: datetime | None = None
 ) -> int:
-    """Re-apply the rules to recently rule-rejected offers.
+    """Re-apply the rules to recently assessed offers that were not sent yet.
 
     The stored assessment is reused (no LLM call), so offers rejected before the rules
     changed (e.g. full time became acceptable) or before a company joined the top list
-    are delivered if they now pass. Returns how many offers were released for delivery.
+    are delivered if they now pass, and offers still waiting for delivery are withdrawn
+    if a stricter rule now rejects them. Returns how many offers were released.
     """
     since = (now or datetime.now(UTC)) - RECONSIDER_LOOKBACK
-    released = 0
+    released = withdrawn = 0
     for row in db.rule_rejected_since(conn, since):
         data = json.loads(row["assessment"])
         # Assessments made before these fields existed.
         data.setdefault("main_stack", "other")
         data.setdefault("has_frontend_framework", False)
         data.setdefault("uses_azure", False)
+        data.setdefault("python_centric", False)
         assessment = Assessment.model_validate(data)
         offer = db._row_to_offer(db.offer_with_sighting(conn, row["id"]))
         verdict = apply_rules(assessment, offer, rates, db.score_adjustments(conn))
-        if verdict.reject_reason:
-            continue
+        was_rejected = row["filter_reason"] is not None
+        if bool(verdict.reject_reason) == was_rejected:
+            continue  # nothing changed
         db.save_score(
             conn,
             row["id"],
             assessment=row["assessment"],
-            reject_reason=None,
+            reject_reason=f"llm: {verdict.reject_reason}" if verdict.reject_reason else None,
             raw_score=verdict.raw_score,
             score=verdict.score,
             hourly_min=verdict.hourly_min,
@@ -236,7 +239,12 @@ def reconsider_rejected(
             labels=verdict.labels,
             summary=verdict.summary,
         )
-        released += 1
+        if verdict.reject_reason:
+            withdrawn += 1
+        else:
+            released += 1
+    if withdrawn:
+        log.info("withdrew %d waiting offer(s) that the current rules reject", withdrawn)
     return released
 
 

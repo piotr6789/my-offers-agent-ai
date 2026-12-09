@@ -97,7 +97,7 @@ def test_arbitrary_points_are_not_accepted(conn):
 
 def test_correction_changes_the_score_but_not_the_verdict():
     offer = Offer(source="s", external_id="1", url="u", title="Dev", company="Acme")
-    a = assessment(main_stack="python", fit_score=50)
+    a = assessment(main_stack="python", fit_score=50, hours_per_week=20)
 
     plain = apply_rules(a, offer, {})
     raised = apply_rules(a, offer, {}, {"python": 10})
@@ -107,7 +107,7 @@ def test_correction_changes_the_score_but_not_the_verdict():
     assert plain.reject_reason == raised.reject_reason == lowered.reject_reason
     assert "📊 Korekta z Twoich decyzji: +10 (Python)" in raised.labels
     shown = format_offer(offer, {"score": raised.score, "raw_score": raised.raw_score})
-    assert "bonus: +30" in shown  # +20 part time, +10 correction
+    assert "bonus: +20" in shown  # part-time bonus 10 + correction 10
 
 
 def test_report_command_and_button(conn):

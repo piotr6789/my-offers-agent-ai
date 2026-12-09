@@ -23,6 +23,7 @@ def assessment(**overrides) -> Assessment:
         pure_devops_or_infra=False, fit_score=90, summary_pl="Pasuje.",
         worth_showing_anyway=False, exception_reason_pl=None,
         hours_per_week=None, workload_evidence=None, main_stack="dotnet",
+        has_frontend_framework=False, uses_azure=False,
     )
     data.update(overrides)
     return Assessment(**data)
@@ -41,12 +42,18 @@ def verdict(**overrides):
 
 # --- rejections -------------------------------------------------------------
 
+LOW_FT_RATE = {"b2b_rate_max": 100, "rate_currency": "PLN", "rate_unit": "hour"}
+FT_STACK_REASON = "pełny etat: technologia poza celami (.NET, frontend, fullstack, AI)"
+
 @pytest.mark.parametrize(
     "overrides, reason",
     [
         ({"b2b_possible": "no"}, "brak umowy B2B"),
-        ({"workload": "full_time"}, "pełny etat / brak informacji o wymiarze"),
-        ({"workload": "unspecified"}, "pełny etat / brak informacji o wymiarze"),
+        ({"workload": "full_time", **LOW_FT_RATE}, "pełny etat: stawka poniżej 120 PLN/h"),
+        ({"workload": "unspecified", **LOW_FT_RATE}, "pełny etat: stawka poniżej 120 PLN/h"),
+        ({"workload": "full_time", "main_stack": "python"}, FT_STACK_REASON),
+        ({"workload": "unspecified", "main_stack": "jvm"}, FT_STACK_REASON),
+        ({"workload": "full_time", "main_stack": "data"}, FT_STACK_REASON),
         ({"b2b_rate_max": 70, "rate_currency": "PLN", "rate_unit": "hour"}, "stawka poniżej 80 PLN/h"),
         ({"seniority": "junior"}, "junior bez podanej stawki"),
         ({"work_mode": "onsite"}, "praca stacjonarna"),
@@ -66,50 +73,51 @@ def test_rejections(overrides, reason):
 
 def test_model_can_veto_a_rule_with_high_fit():
     v = verdict(
-        workload="full_time", fit_score=82, worth_showing_anyway=True,
+        workload="full_time", main_stack="jvm", fit_score=82, worth_showing_anyway=True,
         exception_reason_pl="Firma pisze o elastycznym modelu współpracy.",
     )
     assert v.reject_reason is None
-    assert "⚠️ Wyjątek: pełny etat / brak informacji o wymiarze" in v.labels
+    assert f"⚠️ Wyjątek: {FT_STACK_REASON}" in v.labels
     assert "Mimo to warto: Firma pisze o elastycznym modelu współpracy." in v.summary
     assert v.score == 82
 
 
-def test_unstated_workload_cannot_be_vetoed():
-    v = verdict(
-        workload="unspecified", fit_score=90, worth_showing_anyway=True,
-        exception_reason_pl="Wymiar pracy nie jest podany, więc może okazać się elastyczny.",
-    )
-    assert v.reject_reason == "pełny etat / brak informacji o wymiarze"
+def test_unstated_workload_is_treated_as_full_time():
+    low = verdict(workload="unspecified", **LOW_FT_RATE)
+    assert low.reject_reason == "pełny etat: stawka poniżej 120 PLN/h"
+    ok = verdict(workload="unspecified", fit_score=80, b2b_rate_max=130,
+                 rate_currency="PLN", rate_unit="hour")
+    assert ok.reject_reason is None and ok.score == 80  # no part-time bonus
 
 
 @pytest.mark.parametrize(
     "evidence, expected",
     [
         ("A full-time contract with possibility to choose the form of employment (UoP/B2B)", True),
-        (None, True),  # "negotiable" without any quote -> unstated -> rejected
+        (None, True),  # "negotiable" without any quote -> treated as full time -> 120 PLN/h bar
         ("open to part-time candidates", False),
         ("możliwa praca w mniejszym wymiarze godzin", False),
         ("Elastyczny wymiar pracy", False),
     ],
 )
 def test_negotiable_workload_needs_a_fragment_about_fewer_hours(evidence, expected):
-    v = verdict(workload="full_time_negotiable", workload_evidence=evidence)
+    v = verdict(workload="full_time_negotiable", workload_evidence=evidence, **LOW_FT_RATE)
     assert (v.reject_reason is not None) is expected
 
 
 def test_veto_does_not_depend_on_fit_score():
     v = verdict(
-        workload="full_time", fit_score=40, worth_showing_anyway=True,
-        exception_reason_pl="Wymiar godzin do uzgodnienia.",
+        workload="full_time", main_stack="jvm", fit_score=40, worth_showing_anyway=True,
+        exception_reason_pl="Stack do uzgodnienia.",
     )
     assert v.reject_reason is None and v.score == 40
 
 
 @pytest.mark.parametrize("reason", [None, "  "])
 def test_veto_needs_a_concrete_reason(reason):
-    v = verdict(workload="full_time", fit_score=95, worth_showing_anyway=True, exception_reason_pl=reason)
-    assert v.reject_reason == "pełny etat / brak informacji o wymiarze"
+    v = verdict(workload="full_time", main_stack="jvm", fit_score=95, worth_showing_anyway=True,
+                exception_reason_pl=reason)
+    assert v.reject_reason == FT_STACK_REASON
     assert v.raw_score == 95  # kept for the weekly review
 
 
@@ -120,7 +128,7 @@ def test_vetoed_onsite_offer_is_labelled_and_penalized():
     )
     assert v.reject_reason is None
     assert "🏢 Stacjonarnie: Kraków" in v.labels
-    assert v.score == 65
+    assert v.score == 85  # 80 - 15 on-site + 20 part time
 
 
 @pytest.mark.parametrize(
@@ -136,21 +144,22 @@ def test_vetoed_onsite_offer_is_labelled_and_penalized():
     ],
 )
 def test_hours_decide_the_workload(workload, hours, expected_reject):
-    v = verdict(workload=workload, hours_per_week=hours, workload_evidence="open to part-time")
+    v = verdict(workload=workload, hours_per_week=hours, workload_evidence="open to part-time",
+                **LOW_FT_RATE)
     assert (v.reject_reason is not None) is expected_reject
 
 
 def test_part_time_label_shows_hours_and_evidence():
     v = verdict(workload="part_time", hours_per_week=20, workload_evidence="0,5 FTE")
-    assert "⏱ Niepełny etat (~20 h/tydz.)" in v.labels
+    assert "⏱ Niepełny etat (~20 h/tydz.), +20 pkt" in v.labels
     assert v.summary.endswith("Wymiar: „0,5 FTE”.")
 
 
 def test_all_broken_rules_are_listed():
-    v = verdict(workload="unspecified", work_mode="hybrid", office_city="Wrocław", office_days_per_month=16)
+    v = verdict(workload="unspecified", main_stack="jvm", work_mode="hybrid",
+                office_city="Wrocław", office_days_per_month=16)
     assert v.reject_reason == (
-        "pełny etat / brak informacji o wymiarze; hybryda poza Poznaniem; "
-        "hybryda częściej niż 2 dni w miesiącu"
+        f"{FT_STACK_REASON}; hybryda poza Poznaniem; hybryda częściej niż 2 dni w miesiącu"
     )
 
 
@@ -180,10 +189,65 @@ def test_foreign_currency_is_converted():
     assert low.reject_reason == "stawka poniżej 80 PLN/h"
 
 
+# --- full time vs. part time ----------------------------------------------------
+
+def test_part_time_gets_a_bonus_full_time_does_not():
+    part = verdict(workload="part_time", fit_score=60)
+    full = verdict(workload="full_time", fit_score=60)
+    assert (part.score, full.score) == (80, 60)
+
+
+def test_part_time_bonus_is_capped_at_100():
+    assert verdict(workload="part_time", fit_score=90).score == 100
+
+
+@pytest.mark.parametrize(
+    "overrides, rejected",
+    [
+        ({"main_stack": "dotnet"}, False),
+        ({"main_stack": "frontend"}, False),
+        ({"main_stack": "ai_llm"}, False),
+        ({"main_stack": "python", "has_frontend_framework": True}, False),  # fullstack
+        ({"main_stack": "python"}, True),
+        ({"main_stack": "python", "uses_azure": True}, True),  # Python + Azure is not enough
+        ({"main_stack": "jvm"}, True),
+        ({"main_stack": "other", "uses_azure": True}, True),
+    ],
+)
+def test_full_time_accepts_only_target_stacks(overrides, rejected):
+    v = verdict(workload="full_time", **overrides)
+    assert (v.reject_reason == FT_STACK_REASON) is rejected
+
+
+@pytest.mark.parametrize("stack", ["python", "jvm", "data", "other"])
+def test_part_time_accepts_any_stack_related_to_the_profile(stack):
+    assert verdict(workload="part_time", main_stack=stack).reject_reason is None
+
+
+def test_full_time_rate_bar_is_120_part_time_80():
+    rate = {"b2b_rate_max": 100, "rate_currency": "PLN", "rate_unit": "hour"}
+    assert verdict(workload="part_time", **rate).reject_reason is None
+    assert verdict(workload="full_time", **rate).reject_reason == "pełny etat: stawka poniżej 120 PLN/h"
+    assert verdict(workload="full_time", **{**rate, "b2b_rate_max": 120}).reject_reason is None
+
+
+def test_azure_next_to_a_target_stack_adds_points():
+    v = verdict(workload="full_time", fit_score=70, uses_azure=True)
+    assert v.score == 75 and "☁️ Azure" in v.labels
+    python_only = verdict(workload="part_time", main_stack="python", fit_score=50, uses_azure=True)
+    assert python_only.score == 70 and "☁️ Azure" not in python_only.labels
+
+
+def test_header_only_offers_skip_the_full_time_rules():
+    v = verdict(workload="unspecified", main_stack="python", offer={"header_only": True})
+    assert v.reject_reason is None
+
+
 # --- penalties and labels -----------------------------------------------------
 
 def test_poznan_hybrid_with_rare_visits_gets_penalty():
-    v = verdict(work_mode="hybrid", office_city="Poznań", office_days_per_month=2, fit_score=90)
+    v = verdict(workload="full_time", work_mode="hybrid", office_city="Poznań",
+                office_days_per_month=2, fit_score=90)
     assert (v.reject_reason, v.raw_score, v.score) == (None, 90, 75)
     assert "🏢 Hybryda Poznań" in v.labels
 
@@ -196,7 +260,7 @@ def test_poznan_hybrid_with_unknown_frequency_is_uncertain():
 
 def test_penalties_add_up_with_floor_zero():
     v = verdict(
-        work_mode="hybrid", office_city="Poznań", office_days_per_month=1,
+        workload="full_time", work_mode="hybrid", office_city="Poznań", office_days_per_month=1,
         english_level="c1", fit_score=40, offer={"is_foreign": True},
     )
     assert v.score == 0  # 40 - 15 - 15 - 15
@@ -267,7 +331,10 @@ def conn(tmp_path):
 
 
 def test_score_pending_saves_verdicts(conn):
-    results = {"Python Developer": assessment(fit_score=88), "Angular Developer": assessment(workload="full_time")}
+    results = {
+        "Python Developer": assessment(workload="full_time", fit_score=88),
+        "Angular Developer": assessment(b2b_possible="no"),
+    }
 
     stats = score_pending(conn, lambda o: results[o.title], RATES)
 
@@ -276,7 +343,7 @@ def test_score_pending_saves_verdicts(conn):
     assert [o.title for _, o in pending] == ["Python Developer"]
     assert db.score_info(conn, pending[0][0])["score"] == 88
     rejected = conn.execute("SELECT filter_reason FROM offers WHERE title = 'Angular Developer'").fetchone()
-    assert rejected[0] == "llm: pełny etat / brak informacji o wymiarze"
+    assert rejected[0] == "llm: brak umowy B2B"
 
 
 def api_error():
@@ -315,8 +382,8 @@ def test_weekly_review_lists_high_fit_rejections(conn, monkeypatch):
     from offers_agent import cli
 
     results = {
-        "Python Developer": assessment(workload="full_time", fit_score=85),
-        "Angular Developer": assessment(workload="full_time", fit_score=40),
+        "Python Developer": assessment(b2b_possible="no", fit_score=85),
+        "Angular Developer": assessment(b2b_possible="no", fit_score=40),
     }
     monkeypatch.setattr(quiet, "is_quiet", lambda now=None: False)
     tg = FakeTelegram()
@@ -332,6 +399,6 @@ def test_weekly_review_lists_high_fit_rejections(conn, monkeypatch):
     (text, silent), (report, report_silent) = tg.sent
     assert "Raport tygodniowy" in report and report_silent
     assert silent and "Python Developer" in text and "Angular Developer" not in text
-    assert "pełny etat / brak informacji o wymiarze" in text
+    assert "brak umowy B2B" in text
     cli._weekly_review(conn, tg)  # not again within a week
     assert len(tg.sent) == 2  # nothing more until next week

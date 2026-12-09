@@ -18,7 +18,7 @@ from offers_agent.notify.telegram import TelegramClient, TelegramError
 from offers_agent.pipeline import (
     deliver_pending,
     poll_source,
-    reconsider_top_companies,
+    reconsider_rejected,
     refresh_messages,
     score_pending,
 )
@@ -139,9 +139,9 @@ def _run_cycle(conn, sources, telegram: TelegramClient | None, scorer, settings)
     max_calls = settings.max_llm_calls_per_day
     score_stats = score_pending(conn, scorer.assess if scorer else None, rates, max_calls)
     log.info("%s", score_stats)
-    released = reconsider_top_companies(conn, rates)
+    released = reconsider_rejected(conn, rates)
     if released:
-        log.info("released %d earlier rejected offer(s) from top companies", released)
+        log.info("released %d earlier rejected offer(s) after re-checking the rules", released)
 
     def send(offer_id: int, offer) -> int:
         extras = db.offer_extras(conn, offer_id)

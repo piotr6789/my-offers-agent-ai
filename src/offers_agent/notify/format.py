@@ -69,7 +69,7 @@ def _score_line(extras: dict) -> str:
         return "❔ Bez oceny"
     line = f"⭐ <b>{score}/100</b>"
     if raw is not None and raw != score:
-        change = f"kary: −{raw - score}" if score < raw else f"korekta: +{score - raw}"
+        change = f"kary: −{raw - score}" if score < raw else f"bonus: +{score - raw}"
         line += f" (model: {raw}, {change})"
     return line
 

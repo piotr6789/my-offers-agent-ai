@@ -21,8 +21,6 @@ KV_KEY = "nbp_rates"
 # Hours used to convert a rate for one period into an hourly rate.
 HOURS_PER_UNIT = {"hour": 1, "day": 8, "month": 168, "year": 2016}
 
-MIN_HOURLY_PLN = 80.0  # part time (and the pre-filter, which cannot know the workload)
-FULL_TIME_MIN_HOURLY_PLN = 120.0
 
 
 def fetch_nbp_rates() -> dict[str, float]:

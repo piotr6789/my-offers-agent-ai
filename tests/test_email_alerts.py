@@ -319,9 +319,9 @@ def test_header_only_offer_still_rejected_on_readable_rules():
     v = apply_rules(assessment(stack_fit="none"), header_offer(), {})
     assert v.reject_reason == "technologie spoza profilu"
     v = apply_rules(
-        assessment(b2b_rate_max=60, rate_currency="PLN", rate_unit="hour"), header_offer(), {}
+        assessment(b2b_rate_max=20, rate_currency="PLN", rate_unit="hour"), header_offer(), {}
     )
-    assert v.reject_reason == "stawka poniżej 80 PLN/h"
+    assert v.reject_reason == "stawka poniżej 30 PLN/h"
 
 
 def test_prompt_tells_the_model_there_is_no_description():

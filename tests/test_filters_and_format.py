@@ -50,12 +50,12 @@ def test_prefilter_rejects_junior_without_salary_only():
 
 
 def test_prefilter_rejects_low_b2b_only_rate():
-    low = offer(contract_types=["b2b"], rate_min=8000, rate_max=12000, rate_currency="PLN", rate_unit="month")
-    assert reject_reason(low) == "stawka poniżej 80 PLN/h"  # 12000/168 ≈ 71 PLN/h
-    ok = offer(contract_types=["b2b"], rate_max=20000, rate_currency="PLN", rate_unit="month")
+    low = offer(contract_types=["b2b"], rate_min=3000, rate_max=4800, rate_currency="PLN", rate_unit="month")
+    assert reject_reason(low) == "stawka poniżej 30 PLN/h"  # 4800/168 ≈ 28.6 PLN/h
+    ok = offer(contract_types=["b2b"], rate_max=8000, rate_currency="PLN", rate_unit="month")
     assert reject_reason(ok) is None
     # Mixed contracts: the salary may be UoP, so the LLM decides.
-    mixed = offer(contract_types=["full_time", "b2b"], rate_max=10000, rate_currency="PLN", rate_unit="month")
+    mixed = offer(contract_types=["full_time", "b2b"], rate_max=3000, rate_currency="PLN", rate_unit="month")
     assert reject_reason(mixed) is None
 
 
@@ -89,12 +89,12 @@ def test_format_without_salary():
 def test_format_with_score_labels_and_summary():
     extras = {
         "score": 70, "raw_score": 85, "hourly_min": 120.0, "hourly_max": 150.4,
-        "labels": ["🏢 Hybryda Poznań", "⏱ Niepełny etat"], "summary": "Pasuje <bardzo>",
+        "labels": ["🏢 Hybryda Springfield", "⏱ Niepełny etat"], "summary": "Pasuje <bardzo>",
     }
     text = format_offer(offer(), extras)
     assert "⭐ <b>70/100</b> (model: 85, kary: −15)" in text
     assert "≈ 120–150 PLN/h B2B" in text
-    assert "🏷 🏢 Hybryda Poznań · ⏱ Niepełny etat" in text
+    assert "🏷 🏢 Hybryda Springfield · ⏱ Niepełny etat" in text
     assert "💬 <i>Pasuje &lt;bardzo&gt;</i>" in text
 
 

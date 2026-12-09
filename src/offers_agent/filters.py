@@ -7,7 +7,8 @@ everything else is decided by `scoring.apply_rules` after the LLM read the offer
 import re
 
 from offers_agent.models import Offer
-from offers_agent.rates import MIN_HOURLY_PLN, hourly_pln
+from offers_agent import criteria
+from offers_agent.rates import hourly_pln
 
 STACK_PATTERNS = {
     ".NET": r"\.net\b|\bdotnet\b|\basp\.net",
@@ -59,6 +60,7 @@ def reject_reason(offer: Offer, rates: dict[str, float] | None = None) -> str | 
     if offer.contract_types == ["b2b"] and not no_salary:
         best = offer.rate_max if offer.rate_max is not None else offer.rate_min
         hourly = hourly_pln(best, offer.rate_currency, offer.rate_unit, rates or {})
-        if hourly is not None and hourly < MIN_HOURLY_PLN:
-            return "stawka poniżej 80 PLN/h"
+        minimum = criteria.current().min_hourly_any
+        if hourly is not None and hourly < minimum:
+            return f"stawka poniżej {minimum:g} PLN/h"
     return None

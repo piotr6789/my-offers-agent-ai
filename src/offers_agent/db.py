@@ -466,12 +466,13 @@ def gem_candidates(
 
 
 def rule_rejected_since(conn: sqlite3.Connection, since: datetime) -> list[sqlite3.Row]:
-    """Offers rejected by the owner's rules (after the LLM) since `since`, never sent."""
+    """Assessed offers never sent, since `since`: rejected by the owner's rules (after the
+    LLM) or still waiting for delivery - both can change when the rules change."""
     return conn.execute(
         """
-        SELECT id, company, assessment FROM offers
-        WHERE filter_reason LIKE 'llm:%' AND scored_at >= ? AND notified_at IS NULL
-          AND assessment IS NOT NULL
+        SELECT id, company, assessment, filter_reason FROM offers
+        WHERE (filter_reason LIKE 'llm:%' OR filter_reason IS NULL)
+          AND scored_at >= ? AND notified_at IS NULL AND assessment IS NOT NULL
         ORDER BY id
         """,
         (since.isoformat(timespec="seconds"),),

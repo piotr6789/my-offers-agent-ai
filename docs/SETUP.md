@@ -66,7 +66,7 @@ the lid puts it to sleep, which the owner accepts: after waking, the agent resum
 3. `%USERPROFILE%\.wslconfig` limits the Docker VM to 3 GB RAM (default was half of
    16 GB); applies after a reboot or `wsl --shutdown`.
 4. **Production folder** `C:\projekty\my-offers-agent-prod` (outside git) holds the
-   runtime state: `.env`, `data/offers.db`, `profile/profile.md`. Edit `.env` / the
+   runtime state: `.env`, `data/offers.db`, `profile/profile.md`, `profile/criteria.json`, `profile/criteria.md`. Edit `.env` / the
    profile **there** for the running agent (the copies in the dev checkout are for
    local runs only). The path is the repository variable `AGENT_HOME`.
 5. **Automatic deployment:** every push to `main` (merged PR) runs

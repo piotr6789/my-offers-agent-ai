@@ -49,7 +49,7 @@ SECRET_PATTERNS = {
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 # Placeholder or noreply addresses that may appear in the repository.
 ALLOWED_EMAIL = re.compile(r"@(example\.(com|org)|users\.noreply\.github\.com|noreply\.anthropic\.com)$")
-FORBIDDEN_FILES = re.compile(r"(^|/)(\.env(\.(?!example$).*)?|profile/profile\.md|.*\.(db|sqlite3?))$")
+FORBIDDEN_FILES = re.compile(r"(^|/)(\.env(\.(?!example$).*)?|profile/(profile\.md|criteria\.(json|md))|docs/CRITERIA\.private\.md|.*\.(db|sqlite3?))$")
 # This file lists the patterns above, so it is not scanned itself.
 SELF = "tests/test_repo_safety.py"
 

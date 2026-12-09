@@ -20,6 +20,7 @@ SOURCE_LABELS = {
     "justjoin": "Just Join IT",
     "nofluffjobs": "No Fluff Jobs",
     "solidjobs": "Solid.jobs",
+    "czyjesteldorado": "CzyJestEldorado",
     "linkedin": "LinkedIn",
     "pracuj": "Pracuj.pl",
     "bulldogjob": "Bulldogjob",

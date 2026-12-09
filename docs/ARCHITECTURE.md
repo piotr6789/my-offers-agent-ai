@@ -112,7 +112,7 @@ duplicates, 0 false merges.
 | `scheduler` | Polling loop per source, health checks |
 | `db` | SQLite schema and access |
 
-Implemented (stages 1–5): `sources/` (justjoin, nofluffjobs, solidjobs), `normalize`
+Implemented (stages 1–5): `sources/` (justjoin, nofluffjobs, solidjobs, czyjesteldorado), `normalize`
 (inside `sources/jsonld.py`), `filters` (cheap pre-filter), `notify` (client +
 formatting), `db`, `pipeline`, `http`, `models`, `config`, `cli` (`poll --loop` acts as
 the scheduler), `bot` (stage 3), `dedup` (stage 4), `scoring`, `rates`, `quiet`

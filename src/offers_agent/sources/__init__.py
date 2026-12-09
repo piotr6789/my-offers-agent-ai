@@ -1,4 +1,5 @@
 from offers_agent.sources.base import Source
+from offers_agent.sources.czyjesteldorado import CzyJestEldorado
 from offers_agent.sources.email_alerts import EMAIL_SOURCES, Mailbox
 from offers_agent.sources.justjoin import JustJoin
 from offers_agent.sources.nofluffjobs import NoFluffJobs
@@ -6,7 +7,7 @@ from offers_agent.sources.solidjobs import SolidJobs
 
 # Boards fetched directly over HTTP.
 ALL_SOURCES: dict[str, type[Source]] = {
-    cls.name: cls for cls in (JustJoin, NoFluffJobs, SolidJobs)
+    cls.name: cls for cls in (JustJoin, NoFluffJobs, SolidJobs, CzyJestEldorado)
 }
 
 

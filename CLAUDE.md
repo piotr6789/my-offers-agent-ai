@@ -16,7 +16,7 @@ Status: **stages 0–5, 7 and 8 done, stage 6 in progress** (e-mail alerts: Link
 bulldogjob, theprotocol, Indeed, Useme live; inhire waits for its first alert e-mail) — running
 24/7 in Docker on the owner's private laptop since 2026-11-30 (see `docs/SETUP.md`); VPS
 later. Direct sources
-justjoin.it, nofluffjobs.com, solid.jobs are polled, deduplicated, pre-filtered, scored by
+justjoin.it, nofluffjobs.com, solid.jobs, czyjesteldorado.pl are polled, deduplicated, pre-filtered, scored by
 Claude (facts extracted by the LLM, decisions made by code rules from the owner's
 criteria) and delivered to Telegram with status buttons, sound for 80+ outside quiet
 hours and a morning digest. Without `ANTHROPIC_API_KEY` offers go out unscored. Health

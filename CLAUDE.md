@@ -5,8 +5,8 @@ Guidance for Claude Code when working in this repository.
 ## Project in one paragraph
 
 A 24/7 job-offer agent for a single user (the owner). It looks for B2B programming
-contracts, full time or part time (part time gets +20 points; full time needs 120+ PLN/h
-and a target stack: .NET, frontend, fullstack, AI — see `docs/REQUIREMENTS.md`). It polls
+contracts matching the owner's private criteria (kept in the gitignored
+`docs/CRITERIA.private.md` and `profile/profile.md`, never in the repo). It polls
 job boards and email alerts, normalizes offers into one model, deduplicates them, drops
 only offers that clearly violate critical criteria, scores the rest with an LLM and
 pushes them to Telegram in the order they were found. The owner decides and applies
@@ -62,8 +62,8 @@ later polls fetch and deliver only URLs not seen before.
 | `src/offers_agent/dedup.py` | Company/title keys, title similarity, duplicate / possible / repost matching |
 | `src/offers_agent/filters.py` | Cheap pre-filter before the LLM (non-dev titles, junior w/o rate, low B2B rate); stack keywords for display |
 | `src/offers_agent/scoring.py` | `Assessment` schema, `Scorer` (Claude structured output), `apply_rules` (owner's criteria → reject / penalties / labels) |
-| `src/offers_agent/top_companies.py` | Companies "not to be turned down" (keep the part-time bar — 80 PLN/h, any stack — even for full time) and their name matching |
-| `src/offers_agent/gems.py` | Daily "gems": rejected but tempting offers (B2B, .NET/frontend/AI, 140+ PLN/h; rejected for a reason other than full time) sent with the 09:00 report |
+| `src/offers_agent/top_companies.py` | Companies "not to be turned down" (looser rules) and their name matching |
+| `src/offers_agent/gems.py` | Daily "gems": rejected but tempting, very well paid offers sent with the 09:00 report |
 | `src/offers_agent/rates.py` | NBP exchange rates, any rate → PLN/h |
 | `src/offers_agent/quiet.py` | Quiet hours 23:00–08:30 Warsaw, sound rule (80+), last night window |
 | `profile/profile.md` | Candidate profile sent to the LLM — local only (gitignored), see `profile.example.md` |
@@ -102,7 +102,9 @@ answered, update the relevant doc in the same PR as the change.
 - **Never commit critical or personal data** (the repo is public, MIT). That means: tokens,
   API keys, passwords, `.env`, the database, `profile/profile.md`, the owner's real e-mail
   addresses (personal, work or the alerts mailbox), Telegram chat ids / bot handles, real
-  offers or e-mails from the owner's mailbox (use invented fixtures), employer names.
+  offers or e-mails from the owner's mailbox (use invented fixtures), employer names, **the owner's exact job criteria** (rate thresholds, workload rules,
+  technology lists, work-mode rules, alert queries, top-company list contents): they go in
+  the gitignored `docs/CRITERIA.private.md`, docs and PRs only say that criteria exist.
   Before every commit read the diff for these; `tests/test_repo_safety.py` is only a safety
   net. Git identity is the noreply address. If something leaks, rotate the secret first,
   then rewrite history — deleting the file in a new commit is not enough.

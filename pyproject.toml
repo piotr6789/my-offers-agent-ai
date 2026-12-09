@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "offers-agent"
 version = "0.1.0"
-description = "24/7 agent that finds B2B programming job offers (full or part time, part time preferred) and delivers them to Telegram"
+description = "24/7 agent that finds programming job offers and delivers them to Telegram"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"

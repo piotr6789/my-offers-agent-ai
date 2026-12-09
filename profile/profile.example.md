@@ -20,5 +20,5 @@ Education. Languages and levels.
 Short list of notable projects and their stacks.
 
 ## What the candidate is looking for
-Workload (full / part time), preferred stacks, contract type, anything that makes an offer
+Preferred workload, stacks, contract type, anything that makes an offer
 a strong fit or a poor one.

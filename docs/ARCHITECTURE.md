@@ -36,7 +36,7 @@ Split of responsibilities: **the LLM only reads the offer, code decides.**
    designer, analyst, support, admin, DevOps/SRE, SAP/Salesforce/ServiceNow, sales…)
    unless the title also names a programming role (developer, engineer, programista,
    fullstack, backend, frontend…), junior/intern titles without a salary, and B2B-only
-   salaries below 80 PLN/h (the lowest bar; the 120 PLN/h full-time bar is a rule after
+   salaries below the lowest rate threshold (workload-dependent thresholds are rules after
    the LLM, which reads the workload). No title or keyword filter touches e-mail alerts:
    the mailbox is selected by sender only.
 2. `Scorer.assess` (Claude, default `claude-haiku-5-5`, effort `low`, structured output
@@ -52,12 +52,10 @@ Split of responsibilities: **the LLM only reads the offer, code decides.**
    The system prompt = instructions + `profile/profile.md`, cached (`cache_control`).
 3. `apply_rules` turns the assessment into a verdict using the owner's criteria
    (`REQUIREMENTS.md`): rejections only on definite values (never on "unknown"); penalties
-   foreign −15, hybrid/on-site −15, English C1+ −15 (cumulative, floor 0); bonuses
-   part time +20 and Azure +5 (cap 100); labels for part-time, Azure, flexible hours, hybrid,
-   C1+, foreign and uncertain fields. **Full-time rules** (workload full time or unstated,
-   description available, not a top company): rate ≥ 120 PLN/h and `main_stack` in
-   `FULL_TIME_STACKS` (.NET, frontend, AI/LLM) or Python with a frontend framework;
-   part time needs only 80 PLN/h and any stack related to the profile.
+   penalties for foreign location, hybrid/on-site and high language level (cumulative,
+   floor 0), bonuses (cap 100), labels for workload, flexible hours, work mode, foreign and
+   uncertain fields. **Workload-dependent rules** (rate threshold and allowed technologies differ by workload;
+   values in the private criteria file, constants in `scoring.py`).
    **Model veto:** the prompt also lists the criteria; when an offer breaks a rule but the
    model sets `worth_showing_anyway` (vague/negotiable terms, rate just below the
    threshold…) with a concrete reason from the offer text (the fit score plays no part —
@@ -166,8 +164,7 @@ Since stage 4, step 3 runs `dedup.find_match` before storing a new offer (see be
 `TOP_COMPANIES` maps a display name to aliases in the normalized `dedup.company_key`
 form; an offer matches when its key equals an alias or starts with `"<alias> "` (aliases
 prefixed with `=` are ordinary words and match exactly only). In `apply_rules` a match
-adds "🏆 Firma nie do odrzucenia: <name>" and switches off the full-time rules (120 PLN/h and
-target stacks), so the part-time bar applies; every other rule stays. Each cycle
+adds "🏆 Firma nie do odrzucenia: <name>" and relaxes the workload-dependent rules; every other rule stays. Each cycle
 `reconsider_rejected` re-applies the rules to all offers rejected in the last 7 days,
 reusing the stored assessment (no LLM call), so list edits and rule changes take effect
 for recent offers too.
@@ -177,9 +174,9 @@ for recent offers too.
 With the 09:00 report (first cycle after 09:00 Warsaw), `select_gems` looks at offers
 rejected by the owner's rules (`filter_reason LIKE 'llm:%'`) in the last 3 days that were
 never sent (`gem_at`, `notified_at` empty) and keeps those with `b2b_possible = yes`,
-`main_stack` in dotnet / frontend / ai_llm (new Assessment field, the role's main
-technology), a B2B rate ≥ 140 PLN/h (135–139 only with fit ≥ 80), not junior, not pure
-DevOps, no other required language. Order: rate ≥ 140 first, then fit, then rate; at most
+a matching `main_stack` (Assessment field, the role's main technology), a high enough
+B2B rate (thresholds in `gems.py`), not junior, not pure
+DevOps, no other required language. Order: higher rate band first, then fit, then rate; at most
 3. The report lists them, then each is sent as its own silent offer message ("💎 Perełka —
 stack, rate", rejection reason, model fit as the score) with the usual status buttons, and
 marked `gem_at` + `notified_at`. Offers scored before the field existed have no
@@ -322,22 +319,10 @@ Dropped: RemoteOK, We Work Remotely, HN "Who is hiring", Upwork — foreign job 
 - Dedup: a full offer matching a header-only one is stored and scored separately, linked
   as a possible duplicate, so a description is never lost behind a header.
 
-### LinkedIn alerts configured (2026-11-30, delivered to the dedicated Gmail)
+### LinkedIn alerts
 
-| Alert | Location | Filters |
-|---|---|---|
-| `("part-time" OR "part time" OR "niepełny etat" OR "B2B" OR "freelance" OR "kontrakt") AND (".NET" OR "C#" OR Python OR Angular OR React OR Vue OR TypeScript OR JavaScript)` | Poland | Remote |
-| Same part-time/B2B query as above (meant as Poznań hybrid; LinkedIn kept Poland, no filter) | Poland | — (any mode) |
-| `(".NET" OR "C#" OR Python OR Angular OR React OR Vue OR TypeScript OR JavaScript OR Azure) AND (developer OR engineer OR programista)` | Poland | Remote |
-| Job preferences: 9 developer titles (Full Stack, .NET, Python, Frontend, Backend, Angular, React, Vue.js, TypeScript) | Poland | Remote |
-| "Top job picks for you" recommendations | — | — |
-| `("B2B" OR "kontrakt B2B" OR contractor) AND (".NET" OR "C#" OR Angular OR React OR Vue OR TypeScript OR Python OR Azure OR "AI engineer" OR LLM) AND (developer OR engineer OR programista)` — B2B incl. full time (added 2026-12-03, owner creates it by hand) | Poland | Remote, posted in the last 24 h |
-
-LinkedIn ignores the employment-type filter in saved alerts, so most alert results are
-full-time; since 2026-12-09 full time is wanted too (for target stacks), so the agent
-judges every result. The alerts above name no AI/LLM role except the last one — adding
-an alert for `("AI engineer" OR "LLM" OR "AI developer")` would widen the AI pool. It also failed to save a Poznań +
-hybrid alert, so one alert covers all of Poland in any work mode — the agent enforces
-"hybrid only in Poznań".
+The owner configured several saved LinkedIn alerts (Poland, mostly remote, delivered to the
+dedicated Gmail). Their queries are private and not listed here. LinkedIn ignores the
+employment-type filter in saved alerts, so the agent judges every result.
 
 Each source must be fetched in a way compatible with its terms of service.

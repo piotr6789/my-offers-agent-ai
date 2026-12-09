@@ -11,7 +11,7 @@ from offers_agent.sources.base import Source
 from offers_agent.sources.jsonld import extract_job_posting, to_offer
 
 BASE = "https://nofluffjobs.com"
-CATEGORIES = ("backend", "frontend", "fullstack")
+CATEGORIES = ("backend", "frontend", "fullstack", "artificial-intelligence")
 PAGES = 5
 _JOB_LINK = re.compile(r'href="(/pl/job/[^"?#]+)"')
 

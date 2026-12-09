@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 
 from offers_agent.models import STACK_LABELS, Offer
 from offers_agent.top_companies import top_company
-from offers_agent.rates import MIN_HOURLY_PLN, hourly_pln
+from offers_agent.rates import FULL_TIME_MIN_HOURLY_PLN, MIN_HOURLY_PLN, hourly_pln
 
 log = logging.getLogger(__name__)
 
@@ -34,8 +34,12 @@ MAX_OFFICE_DAYS_PER_MONTH = 2
 TOP_COMPANY_LABEL = "🏆 Firma nie do odrzucenia"
 HEADER_ONLY_LABEL = "📧 Tylko nagłówek z alertu — sprawdź wymiar, umowę i tryb pracy"
 FULL_TIME_HOURS_PER_WEEK = 40  # anything below a 40 h full-time job counts as part time
-# A rule-rejected offer is still delivered when the model flags it as worth showing
-# and its fit score is at least this high.
+PART_TIME_BONUS = 20  # part time is what the owner prefers most; added to the score
+AZURE_BONUS = 5  # Azure next to a target stack
+# Full-time offers are accepted only for these stacks (part time accepts any stack that
+# relates to the profile, including Python alone). Python counts only next to a frontend
+# framework; AI/LLM roles are fine in any language.
+FULL_TIME_STACKS = ("dotnet", "frontend", "ai_llm")
 MAX_DESCRIPTION_CHARS = 20_000
 
 
@@ -99,6 +103,13 @@ class Assessment(BaseModel):
             "analytics, BI, data science reporting. other: anything else."
         )
     )
+    has_frontend_framework: bool = Field(
+        description=(
+            "A substantial part of the role is frontend work in Angular, React or Vue "
+            "(also as part of a fullstack role, with any backend language)."
+        )
+    )
+    uses_azure: bool = Field(description="The offer asks for or clearly uses Microsoft Azure.")
     pure_devops_or_infra: bool = Field(
         description="Role is DevOps/SRE/cloud-infrastructure without application development."
     )
@@ -118,26 +129,29 @@ class Assessment(BaseModel):
 
 
 INSTRUCTIONS = """\
-You assess job offers for one candidate who looks for a part-time B2B programming
-contract. Read the offer and fill every field of the schema from the offer text only.
-Use "unknown"/null when the offer does not say it - never guess.
+You assess job offers for one candidate who looks for a B2B programming contract, either
+part time (preferred) or full time. Read the offer and fill every field of the schema
+from the offer text only. Use "unknown"/null when the offer does not say it - never guess.
 
 Scoring (fit_score, 0-100) - how attractive the offer is for this candidate:
-- Technology: any technology from the profile counts; there is no must-have.
-  Offers like "Java, Kotlin or other backend technology" fit (the candidate is a backend
-  developer in .NET/Python). Database-centric roles with an option of .NET or Python fit.
-  AI/LLM developer roles open to any language fit very well (the candidate has a master's
-  degree in AI and Python/ML experience).
-- Strong plus: part-time workload, flexible working hours, fully remote.
+- Technology: full-time targets are .NET backend, frontend (Angular/React/Vue, one or
+  several), fullstack (.NET or Python + Angular/React/Vue) and AI/LLM developer roles in any
+  language (the candidate has a master's degree in AI and Python/ML experience). Azure next
+  to any of these is a plus. Python alone (without frontend or AI) is a weaker fit for full
+  time, but fine for part time. Offers like "Java, Kotlin or other backend technology" and
+  database-centric roles with an optional .NET or Python fit.
+- Strong plus: flexible working hours, fully remote.
 - Minus: hybrid work, high English requirements, roles far from the candidate's stack.
+- Do NOT add or remove points for part time vs. full time - code adds a bonus for part time.
 - Do NOT lower the score for required years of experience.
 - Do not apply penalties for rates, foreign location or contract type - code does that.
 
 The candidate's criteria (code rejects offers that clearly break them):
 - B2B contract only (freelance invoiced as B2B is fine).
-- Anything below full time (e.g. 0.5, 0.75, 0.8, 0.9 FTE); full time is fine only if
-  fewer hours are explicitly possible. Offers that do not state the workload are treated
-  as full time.
+- Any workload is accepted. Part time (anything below full time, e.g. 0.5, 0.75, 0.8, 0.9
+  FTE) is preferred; an offer that does not state its workload is treated as full time.
+- Full-time offers need a rate of at least 120 PLN/h net B2B and a target stack (above);
+  part-time offers need at least 80 PLN/h and any stack that relates to the profile.
 
 Reading the workload - it is rarely written as "part-time"; recognise any form, in Polish
 or English, and fill workload, hours_per_week and workload_evidence:
@@ -152,10 +166,12 @@ or English, and fill workload, hours_per_week and workload_evidence:
   Only fewer hours count: "full-time contract, choose UoP or B2B", "forma współpracy do
   wyboru" or flexible start/end times of the working day are NOT negotiable workload.
   Without such a fragment to quote in workload_evidence, never answer full_time_negotiable.
-- Rate at least 80 PLN/h net B2B (any currency); without a rate, mid level or higher.
+- Rate (net B2B, any currency): see the thresholds above; without a rate, mid level or higher.
 - Remote, or hybrid in Poznan with at most 1-2 office days per month. No on-site work.
 - English up to B2 (C1+ is a minus); no other required foreign language.
 - No pure DevOps/SRE/infrastructure roles; technologies must relate to the profile.
+- main_stack and has_frontend_framework decide full-time eligibility: fill them carefully
+  (e.g. "Python + React" fullstack -> has_frontend_framework true).
 
 Exceptions: if an offer seems to break a criterion but could still be worth the
 candidate's attention (vague or negotiable terms, "rate open for experienced people",
@@ -163,8 +179,8 @@ candidate's attention (vague or negotiable terms, "rate open for experienced peo
 worth_showing_anyway=true and explain why in one Polish sentence that names the concrete
 signal from the offer text. Use it sparingly - not for offers that clearly and firmly
 break a criterion, and never just because the fit is good: the decision must rest on
-what the offer says, not on fit_score. A workload that is simply not stated is never a
-reason for an exception ("may turn out flexible" is a guess, not a signal).
+what the offer says, not on fit_score. Do not use it for a workload that is not stated
+or for a technology that is merely "maybe".
 
 Candidate profile:
 """
@@ -308,16 +324,28 @@ def apply_rules(
     needs_description = not offer.header_only
     if offer.header_only:
         v.labels.append(HEADER_ONLY_LABEL)
-    # Companies "not to be turned down": full time is fine there, all else still applies.
+    # Companies "not to be turned down" keep the part-time criteria (80 PLN/h, any stack
+    # related to the profile) even for full time; all other criteria apply as usual.
     top = top_company(offer.company)
     if top:
         v.labels.append(f"{TOP_COMPANY_LABEL}: {top}")
-    workload_rule = needs_description and top is None
+    # Full time (stated, or not stated at all) is accepted but held to a higher bar: a
+    # 120+ PLN/h rate and a target stack. Header-only offers cannot be judged for it.
+    full_time_rules = (
+        needs_description and top is None and workload in ("full_time", "unspecified")
+    )
+    stack_ok = a.main_stack in FULL_TIME_STACKS or (
+        a.main_stack == "python" and a.has_frontend_framework
+    )
     rejects = [
         (needs_description and a.b2b_possible == "no", "brak umowy B2B"),
         (
-            workload_rule and workload in ("full_time", "unspecified"),
-            "pełny etat / brak informacji o wymiarze",
+            full_time_rules and best_rate is not None and best_rate < FULL_TIME_MIN_HOURLY_PLN,
+            "pełny etat: stawka poniżej 120 PLN/h",
+        ),
+        (
+            full_time_rules and not stack_ok,
+            "pełny etat: technologia poza celami (.NET, frontend, fullstack, AI)",
         ),
         (best_rate is not None and best_rate < MIN_HOURLY_PLN, "stawka poniżej 80 PLN/h"),
         (best_rate is None and a.seniority in ("intern", "junior"), "junior bez podanej stawki"),
@@ -339,13 +367,6 @@ def apply_rules(
     ]
     # All broken rules, not just the first, so reviews show the full picture.
     violated = "; ".join(reason for hit, reason in rejects if hit)
-    # The owner's rule: an offer that does not state its workload is cut. The model may
-    # not lift that by guessing the hours "might be flexible" - only a stated workload
-    # (full time with a concrete signal) can be an exception.
-    unstated_workload = workload_rule and workload == "unspecified"
-    if violated and unstated_workload:
-        v.reject_reason = violated
-        return v
     if violated:
         # The veto rests on a concrete reason from the offer, never on the fit score.
         if not (a.worth_showing_anyway and (a.exception_reason_pl or "").strip()):
@@ -376,7 +397,7 @@ def apply_rules(
 
     if workload == "part_time":
         hours = f" (~{a.hours_per_week:g} h/tydz.)" if a.hours_per_week else ""
-        v.labels.append(f"⏱ Niepełny etat{hours}")
+        v.labels.append(f"⏱ Niepełny etat{hours}, +{PART_TIME_BONUS} pkt")
     elif workload == "full_time_negotiable":
         v.labels.append("⏱ Pełny etat, możliwy niepełny")
     if a.workload_evidence and workload in ("part_time", "full_time_negotiable"):
@@ -388,11 +409,15 @@ def apply_rules(
     if a.b2b_possible == "unknown":
         v.labels.append("⚠️ Niepewne: B2B")
 
+    bonus = PART_TIME_BONUS if workload == "part_time" else 0
+    if a.uses_azure and stack_ok:
+        bonus += AZURE_BONUS
+        v.labels.append("☁️ Azure")
     correction = (adjustments or {}).get(a.main_stack, 0)
     if correction:
         stack = STACK_LABELS.get(a.main_stack, a.main_stack)
         v.labels.append(f"📊 Korekta z Twoich decyzji: {correction:+d} ({stack})")
-    v.score = min(100, max(0, a.fit_score - penalty + correction))
+    v.score = min(100, max(0, a.fit_score - penalty + bonus + correction))
     return v
 
 

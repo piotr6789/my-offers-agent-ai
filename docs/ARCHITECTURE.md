@@ -36,7 +36,9 @@ Split of responsibilities: **the LLM only reads the offer, code decides.**
    designer, analyst, support, admin, DevOps/SRE, SAP/Salesforce/ServiceNow, sales…)
    unless the title also names a programming role (developer, engineer, programista,
    fullstack, backend, frontend…), junior/intern titles without a salary, and B2B-only
-   salaries below 80 PLN/h.
+   salaries below 80 PLN/h (the lowest bar; the 120 PLN/h full-time bar is a rule after
+   the LLM, which reads the workload). No title or keyword filter touches e-mail alerts:
+   the mailbox is selected by sender only.
 2. `Scorer.assess` (Claude, default `claude-haiku-5-5`, effort `low`, structured output
    via `messages.parse` + Pydantic `Assessment`): B2B possible, workload (part-time /
    full-time negotiable / full-time / unspecified) plus `hours_per_week` (FTE fractions,
@@ -44,13 +46,18 @@ Split of responsibilities: **the LLM only reads the offer, code decides.**
    `workload_evidence`; `effective_workload` lets the hours override the label (< 40 h =
    part time), flexible hours, work mode, office city
    and days per month, seniority, B2B rate (min/max/currency/unit), required English level,
-   other required language, stack fit (match / open / partial / none), pure DevOps,
+   other required language, stack fit (match / open / partial / none), `main_stack`,
+   `has_frontend_framework` (Angular/React/Vue part of the role), `uses_azure`, pure DevOps,
    `fit_score` 0–100 and a Polish one-line summary. "unknown"/null when not stated.
    The system prompt = instructions + `profile/profile.md`, cached (`cache_control`).
 3. `apply_rules` turns the assessment into a verdict using the owner's criteria
    (`REQUIREMENTS.md`): rejections only on definite values (never on "unknown"); penalties
-   foreign −15, hybrid/on-site −15, English C1+ −15 (cumulative, floor 0); labels for
-   part-time, flexible hours, hybrid, C1+, foreign and uncertain fields.
+   foreign −15, hybrid/on-site −15, English C1+ −15 (cumulative, floor 0); bonuses
+   part time +20 and Azure +5 (cap 100); labels for part-time, Azure, flexible hours, hybrid,
+   C1+, foreign and uncertain fields. **Full-time rules** (workload full time or unstated,
+   description available, not a top company): rate ≥ 120 PLN/h and `main_stack` in
+   `FULL_TIME_STACKS` (.NET, frontend, AI/LLM) or Python with a frontend framework;
+   part time needs only 80 PLN/h and any stack related to the profile.
    **Model veto:** the prompt also lists the criteria; when an offer breaks a rule but the
    model sets `worth_showing_anyway` (vague/negotiable terms, rate just below the
    threshold…) with a concrete reason from the offer text (the fit score plays no part —
@@ -159,10 +166,11 @@ Since stage 4, step 3 runs `dedup.find_match` before storing a new offer (see be
 `TOP_COMPANIES` maps a display name to aliases in the normalized `dedup.company_key`
 form; an offer matches when its key equals an alias or starts with `"<alias> "` (aliases
 prefixed with `=` are ordinary words and match exactly only). In `apply_rules` a match
-adds "🏆 Firma nie do odrzucenia: <name>" and switches off the workload rule (full time
-and unstated workload); every other rule stays. Each cycle `reconsider_top_companies`
-re-applies the rules to offers rejected in the last 7 days whose company matches, reusing
-the stored assessment (no LLM call), so list edits take effect for recent offers too.
+adds "🏆 Firma nie do odrzucenia: <name>" and switches off the full-time rules (120 PLN/h and
+target stacks), so the part-time bar applies; every other rule stays. Each cycle
+`reconsider_rejected` re-applies the rules to all offers rejected in the last 7 days,
+reusing the stored assessment (no LLM call), so list edits and rule changes take effect
+for recent offers too.
 
 ## Daily gems (`gems.py`)
 
@@ -326,7 +334,9 @@ Dropped: RemoteOK, We Work Remotely, HN "Who is hiring", Upwork — foreign job 
 | `("B2B" OR "kontrakt B2B" OR contractor) AND (".NET" OR "C#" OR Angular OR React OR Vue OR TypeScript OR Python OR Azure OR "AI engineer" OR LLM) AND (developer OR engineer OR programista)` — B2B incl. full time (added 2026-12-03, owner creates it by hand) | Poland | Remote, posted in the last 24 h |
 
 LinkedIn ignores the employment-type filter in saved alerts, so most alert results are
-full-time; part-time/B2B detection is the agent's job. It also failed to save a Poznań +
+full-time; since 2026-12-09 full time is wanted too (for target stacks), so the agent
+judges every result. The alerts above name no AI/LLM role except the last one — adding
+an alert for `("AI engineer" OR "LLM" OR "AI developer")` would widen the AI pool. It also failed to save a Poznań +
 hybrid alert, so one alert covers all of Poland in any work mode — the agent enforces
 "hybrid only in Poznań".
 

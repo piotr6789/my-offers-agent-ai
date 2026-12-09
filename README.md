@@ -1,6 +1,6 @@
 # MyOffersAgent
 
-**A private, 24/7 AI agent that hunts for part-time B2B programming contracts on Polish job boards and delivers only the offers worth reading to Telegram, built with production-grade engineering practices.**
+**A private, 24/7 AI agent that hunts for B2B programming contracts (full time or part time, part time strongly preferred) on Polish job boards and delivers only the offers worth reading to Telegram, built with production-grade engineering practices.**
 
 It polls job boards and job-alert e-mails every 15 minutes, merges the same position
 published on several sites, lets Claude read every offer and extract the facts that
@@ -21,9 +21,11 @@ hundreds of ads a day, but never applies on your behalf and never tells your emp
 
 ## Why this project exists
 
-Part-time B2B contracts for senior developers exist, but they are a needle in a haystack:
+Good B2B contracts for senior developers exist, but they are a needle in a haystack:
 most offers never state the workload, the same ad is copied across five boards, and the
-good ones are gone within days. Checking every board by hand is a part-time job in
+good ones are gone within days. Part-time contracts are the rarest and the most wanted,
+so they get a big score bonus; full-time offers are accepted too, but only for target
+stacks and at a higher rate. Checking every board by hand is a part-time job in
 itself. This project is built around four ideas:
 
 1. **The LLM reads, the code decides.** Claude extracts facts into a strict schema
@@ -133,19 +135,33 @@ More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md),
 
 Research, `robots.txt` findings and verdicts for 19 boards: [`docs/SOURCES.md`](docs/SOURCES.md).
 
+## What the agent looks for
+
+| | Part time (below 40 h/week) | Full time (or workload not stated) |
+|---|---|---|
+| Score | **+20 points** | no bonus |
+| Rate (net B2B) | 80+ PLN/h | **120+ PLN/h** |
+| Stack | any stack related to the profile, including Python alone | .NET backend; frontend (Vue / React / Angular); fullstack (.NET or Python + frontend); AI/LLM developer in any language. Python alone is not enough, nor Python + Azure |
+
+Azure next to a target stack adds 5 points. Everywhere: B2B contract, remote (or Poznań
+hybrid with at most 1–2 office days a month), English up to B2, no pure DevOps. Offers
+from a curated list of top companies keep the part-time bar even when full time. The
+agent only reports; the owner decides and applies.
+
 ## What the owner gets on Telegram
 
 - **Offers** in discovery order: final score, title, company, location, contract, rate
   normalized to PLN/h (NBP exchange rates), detected stack, labels (🌍 foreign,
-  🏢 hybrid, ⏱ part time, 📧 header only, 🏆 top company, ⚠️ uncertain), a two-sentence
+  🏢 hybrid, ⏱ part time (+20 points), ☁️ Azure, 📧 header only, 🏆 top company, ⚠️ uncertain), a two-sentence
   summary and links to every board it appeared on.
 - **Buttons**: applied / saved / skip (one tap for the reason) / reply / interview /
   rejection, with undo; statuses feed later calibration.
 - **Sound only for 80+** outside quiet hours (23:00–08:30), plus a morning digest of the
   night's 80+ offers.
 - **Daily report** at 09:00: per-source activity, rejections, Claude cost, open alerts,
-  and up to three **💎 gems**: rejected full-time B2B offers in .NET / frontend / AI at
-  140+ PLN/h that might be worth changing jobs for.
+  and up to three **💎 gems**: B2B offers in .NET / frontend / AI at 140+ PLN/h that the
+  criteria rejected for another reason (e.g. on-site or hybrid outside Poznań) but that
+  might still be worth a look.
 - **Commands**: `/status`, `/zapisane` (with action buttons per offer), `/aplikowane`, `/statystyki`, `/raport`, `/pomoc`.
 
 ## Tech stack

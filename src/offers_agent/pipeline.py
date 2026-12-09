@@ -202,22 +202,23 @@ def score_pending(
 RECONSIDER_LOOKBACK = timedelta(days=7)
 
 
-def reconsider_top_companies(
+def reconsider_rejected(
     conn: sqlite3.Connection, rates: dict[str, float], now: datetime | None = None
 ) -> int:
-    """Re-apply the rules to recently rejected offers from top companies.
+    """Re-apply the rules to recently rule-rejected offers.
 
-    The stored assessment is reused (no LLM call), so offers rejected before a company
-    joined the list - or before the rule existed - are delivered if they now pass.
-    Returns how many offers were released for delivery.
+    The stored assessment is reused (no LLM call), so offers rejected before the rules
+    changed (e.g. full time became acceptable) or before a company joined the top list
+    are delivered if they now pass. Returns how many offers were released for delivery.
     """
     since = (now or datetime.now(UTC)) - RECONSIDER_LOOKBACK
     released = 0
     for row in db.rule_rejected_since(conn, since):
-        if top_company(row["company"]) is None:
-            continue
         data = json.loads(row["assessment"])
-        data.setdefault("main_stack", "other")  # assessments made before the field existed
+        # Assessments made before these fields existed.
+        data.setdefault("main_stack", "other")
+        data.setdefault("has_frontend_framework", False)
+        data.setdefault("uses_azure", False)
         assessment = Assessment.model_validate(data)
         offer = db._row_to_offer(db.offer_with_sighting(conn, row["id"]))
         verdict = apply_rules(assessment, offer, rates, db.score_adjustments(conn))

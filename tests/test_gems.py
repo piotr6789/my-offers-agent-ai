@@ -8,7 +8,7 @@ from offers_agent.pipeline import poll_source, score_pending
 from tests.test_pipeline import FakeSource
 from tests.test_scoring import assessment
 
-# title -> assessment overrides; every offer is full time, so all are rejected by rules.
+# title -> assessment overrides; every offer is hybrid outside Poznań, so all are rejected by rules.
 CASES = {
     "NET 150 fit 70": dict(main_stack="dotnet", b2b_rate_max=150, fit_score=70),
     "Python 160": dict(main_stack="python", b2b_rate_max=160, fit_score=90),
@@ -35,7 +35,8 @@ def conn(tmp_path):
     poll_source(c, FakeSource(["old", *offers], offers=offers))
 
     def assess(offer):
-        overrides = dict(workload="full_time", rate_currency="PLN", rate_unit="hour")
+        overrides = dict(workload="full_time", work_mode="hybrid", office_city="Warszawa",
+                         office_days_per_month=1, rate_currency="PLN", rate_unit="hour")
         overrides.update(CASES[offer.title])
         return assessment(**overrides)
 
@@ -49,7 +50,7 @@ def test_select_gems_applies_the_owner_rules_and_order(conn):
     # 140+ first (by fit, then rate), then the 135-139 band only with fit >= 80.
     assert [g.title for g in picked] == ["NET 150 fit 70", "AI 200 fit 50", "Frontend 137 fit 85"]
     assert [g.stack for g in picked] == [".NET", "AI/LLM", "frontend"]
-    assert picked[0].reason == "pełny etat / brak informacji o wymiarze"
+    assert picked[0].reason == "hybryda poza Poznaniem"
 
 
 def test_at_most_three_gems(conn):
@@ -58,7 +59,8 @@ def test_at_most_three_gems(conn):
     score_pending(
         conn,
         lambda o: assessment(workload="full_time", main_stack="dotnet", b2b_rate_max=300,
-                             rate_currency="PLN", rate_unit="hour", fit_score=60),
+                             work_mode="onsite", rate_currency="PLN", rate_unit="hour",
+                             fit_score=60),
         {},
     )
     picked = gems.select_gems(conn)

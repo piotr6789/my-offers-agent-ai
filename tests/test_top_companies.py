@@ -2,7 +2,7 @@ import pytest
 
 from offers_agent import db
 from offers_agent.models import Offer
-from offers_agent.pipeline import poll_source, reconsider_top_companies, score_pending
+from offers_agent.pipeline import poll_source, reconsider_rejected, score_pending
 from offers_agent.scoring import TOP_COMPANY_LABEL, apply_rules
 from offers_agent.top_companies import top_company
 from tests.test_pipeline import FakeSource
@@ -37,8 +37,13 @@ def offer(company="Revolut", **overrides):
 
 
 @pytest.mark.parametrize("workload", ["full_time", "unspecified"])
-def test_full_time_is_fine_at_a_top_company(workload):
-    v = apply_rules(assessment(workload=workload), offer(), {})
+def test_top_company_keeps_the_part_time_bar_for_full_time(workload):
+    # Python alone at 100 PLN/h: below the full-time bar elsewhere, fine at a top company.
+    v = apply_rules(
+        assessment(workload=workload, main_stack="python", b2b_rate_max=100,
+                   rate_currency="PLN", rate_unit="hour"),
+        offer(), {},
+    )
     assert v.reject_reason is None
     assert f"{TOP_COMPANY_LABEL}: Revolut" in v.labels
 
@@ -57,9 +62,9 @@ def test_other_criteria_still_apply_to_top_companies(overrides, reason):
     assert v.reject_reason == reason
 
 
-def test_other_companies_keep_the_workload_rule():
-    v = apply_rules(assessment(workload="full_time"), offer(company="Acme"), {})
-    assert v.reject_reason == "pełny etat / brak informacji o wymiarze"
+def test_other_companies_get_the_full_time_bar():
+    v = apply_rules(assessment(workload="full_time", main_stack="python"), offer(company="Acme"), {})
+    assert v.reject_reason == "pełny etat: technologia poza celami (.NET, frontend, fullstack, AI)"
 
 
 def test_recently_rejected_offers_from_top_companies_are_released(tmp_path, monkeypatch):
@@ -70,15 +75,15 @@ def test_recently_rejected_offers_from_top_companies_are_released(tmp_path, monk
         "b": Offer(source="fake", external_id="b", url="b", title="Backend Developer", company="Acme"),
     }
     poll_source(conn, FakeSource(["old", "a", "b"], offers=offers))
-    # Scored while ElevenLabs was not on the list: both rejected for full time.
+    # Scored while ElevenLabs was not on the list: both rejected (Python-only full time).
     import offers_agent.scoring as scoring
     monkeypatch.setattr(scoring, "top_company", lambda name: None)
-    score_pending(conn, lambda o: assessment(workload="full_time"), {})
+    score_pending(conn, lambda o: assessment(workload="full_time", main_stack="python"), {})
     assert db.pending_notifications(conn) == []
     monkeypatch.undo()
 
-    assert reconsider_top_companies(conn, {}) == 1
+    assert reconsider_rejected(conn, {}) == 1
     pending = db.pending_notifications(conn)
     assert [o.company for _, o in pending] == ["ElevenLabs"]
     assert f"{TOP_COMPANY_LABEL}: ElevenLabs" in db.offer_extras(conn, pending[0][0])["labels"]
-    assert reconsider_top_companies(conn, {}) == 0  # already released
+    assert reconsider_rejected(conn, {}) == 0  # already released

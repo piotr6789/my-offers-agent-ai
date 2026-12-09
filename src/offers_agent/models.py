@@ -8,7 +8,7 @@ from enum import StrEnum
 # Display names shared by the bot, the offer messages and the reports.
 SKIP_REASONS = {
     "rate": "💰 Za niska stawka",
-    "fulltime": "⏰ Pełny etat / nie B2B",
+    "fulltime": "⏰ Wymiar etatu / nie B2B",
     "tech": "🧩 Technologia",
     "company": "🏢 Firma",
     "mode": "📍 Tryb / lokalizacja",

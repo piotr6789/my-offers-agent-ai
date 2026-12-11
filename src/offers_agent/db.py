@@ -111,6 +111,7 @@ MIGRATIONS = [
     ("offers", "gem_at", "TEXT"),
     ("source_state", "consecutive_failures", "INTEGER NOT NULL DEFAULT 0"),
     ("source_state", "last_new_at", "TEXT"),
+    ("source_state", "failing_since", "TEXT"),
 ]
 
 
@@ -236,22 +237,26 @@ def record_poll(
 ) -> None:
     """Remember a poll outcome for health checks.
 
-    An error counts up consecutive failures, a clean poll resets them; `new` > 0 (or a
-    baseline) moves the "last new URL seen" clock used to detect a silently broken source.
+    An error counts up consecutive failures and remembers when they started, a clean
+    poll resets both; `new` > 0 (or a baseline) moves the "last new URL seen" clock used
+    to detect a silently broken source.
     """
     now = _now()
     with conn:
         conn.execute(
             """
             INSERT INTO source_state (source, baselined_at, last_poll_at, last_error,
-                                      consecutive_failures, last_new_at)
-            VALUES (?, ?, ?, ?, ?, ?)
+                                      consecutive_failures, last_new_at, failing_since)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (source) DO UPDATE SET
                 baselined_at = COALESCE(source_state.baselined_at, excluded.baselined_at),
                 last_poll_at = excluded.last_poll_at,
                 last_error   = excluded.last_error,
                 consecutive_failures = CASE WHEN excluded.last_error IS NULL THEN 0
                                        ELSE source_state.consecutive_failures + 1 END,
+                failing_since = CASE WHEN excluded.last_error IS NULL THEN NULL
+                                ELSE COALESCE(source_state.failing_since,
+                                              excluded.failing_since) END,
                 last_new_at  = COALESCE(excluded.last_new_at, source_state.last_new_at)
             """,
             (
@@ -261,6 +266,7 @@ def record_poll(
                 error,
                 1 if error else 0,
                 now if baselined or new > 0 else None,
+                now if error else None,
             ),
         )
 

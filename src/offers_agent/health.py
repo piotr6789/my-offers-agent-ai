@@ -28,6 +28,11 @@ ALERT_PREFIX = "alert:"
 
 # A source is reported after this many failed polls in a row (~45 min at 15 min).
 SOURCE_FAIL_THRESHOLD = 3
+# Sources that go down for a while and come back on their own (offers still arrive) are
+# reported only after failing without a single successful poll for this long.
+FAIL_GRACE = {
+    "czyjesteldorado": timedelta(hours=6),
+}
 # No new offer URL for this long probably means the site changed silently.
 STALE_AFTER = {
     "justjoin": timedelta(hours=12),
@@ -129,6 +134,11 @@ def check_sources(
         if state is None or not state["baselined_at"]:
             continue
         failing = state["consecutive_failures"] >= SOURCE_FAIL_THRESHOLD
+        grace = FAIL_GRACE.get(name)
+        # An already open alert stays open until a poll succeeds.
+        if failing and grace and db.kv_get(conn, f"{ALERT_PREFIX}source_fail:{name}") is None:
+            since = _parse(state["failing_since"])
+            failing = since is not None and now - since >= grace
         set_alert(
             conn,
             notify,

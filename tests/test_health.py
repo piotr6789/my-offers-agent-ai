@@ -73,6 +73,31 @@ def test_source_failure_alert_is_sent_once_and_resolved(conn):
     assert health.open_alerts(conn) == []
 
 
+def test_flaky_source_is_reported_only_after_failing_for_the_grace_period(conn, monkeypatch):
+    grace = timedelta(hours=6)
+    monkeypatch.setitem(health.FAIL_GRACE, "fake", grace)
+    poll_source(conn, FakeSource(["u1"]))
+    inbox = Inbox()
+    for _ in range(health.SOURCE_FAIL_THRESHOLD + 2):
+        poll_source(conn, FakeSource([]))
+    started = datetime.fromisoformat(state(conn)["failing_since"])
+
+    health.check_sources(conn, inbox, ["fake"], now=started + grace - timedelta(minutes=1))
+    assert inbox.messages == []
+
+    health.check_sources(conn, inbox, ["fake"], now=started + grace)
+    assert len(inbox.messages) == 1 and "nieudanych pobrań" in inbox.texts[0]
+
+    # The open alert is not "resolved" by anything but a successful poll.
+    health.check_sources(conn, inbox, ["fake"], now=started)
+    assert len(inbox.messages) == 1
+
+    poll_source(conn, FakeSource(["u1"]))
+    health.check_sources(conn, inbox, ["fake"])
+    assert "znów działa" in inbox.texts[-1]
+    assert state(conn)["failing_since"] is None
+
+
 def test_alert_is_silent_during_quiet_hours(conn, monkeypatch):
     monkeypatch.setattr(quiet, "is_quiet", lambda now=None: True)
     inbox = Inbox()

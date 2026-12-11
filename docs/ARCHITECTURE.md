@@ -206,7 +206,7 @@ Open alerts are kept in `kv` as `alert:<key>`.
 
 | Alert | Trigger | Checked by |
 |---|---|---|
-| `source_fail:<name>` | 3 failed polls in a row: discovery error, page layout change (exception), empty listing, or every new offer fetch failing | poller, after each cycle |
+| `source_fail:<name>` | 3 failed polls in a row: discovery error, page layout change (exception), empty listing, or every new offer fetch failing. czyjesteldorado, which often goes down briefly, only after 6 h without a successful poll | poller, after each cycle |
 | `source_stale:<name>` | No new offer URL for 12 h (justjoin), 24 h (nofluffjobs), 72 h (others). **Repeated every 72 h** while it lasts (outside quiet hours). For e-mail sources the text says whether no alert arrived, alerts arrive but yield no offers (parser), or they only repeat known offers | poller |
 | `cycle` | 3 poll cycles in a row ended with an unexpected exception | poller |
 | `watchdog` | No finished cycle for max(3 × interval, 45 min) — process dead or stuck | **bot** process (a dead poller cannot report itself); no alert during a grace period after the bot starts or the machine wakes up (decision 43) |

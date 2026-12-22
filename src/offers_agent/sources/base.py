@@ -13,6 +13,9 @@ class Source(ABC):
     baseline_on_first_run: bool = True
     # A board listing nothing means a broken parser; an empty inbox is normal.
     empty_listing_is_error: bool = True
+    # Safe to poll in a worker thread with its own database connection. Sources that
+    # keep the main thread's connection or a shared mailbox session turn this off.
+    thread_safe: bool = True
 
     def __init__(self, client: PoliteClient) -> None:
         self.client = client

@@ -1,6 +1,7 @@
 """Common interface every job source implements."""
 
 from abc import ABC, abstractmethod
+from datetime import time
 
 from offers_agent.http import PoliteClient
 from offers_agent.models import Offer
@@ -16,6 +17,9 @@ class Source(ABC):
     # Safe to poll in a worker thread with its own database connection. Sources that
     # keep the main thread's connection or a shared mailbox session turn this off.
     thread_safe: bool = True
+    # When set, the source is polled once a day, in the first cycle at or after this
+    # Warsaw local time (instead of every cycle).
+    daily_at: time | None = None
 
     def __init__(self, client: PoliteClient) -> None:
         self.client = client

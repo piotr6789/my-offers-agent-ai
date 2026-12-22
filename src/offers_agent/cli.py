@@ -145,7 +145,23 @@ def _poll_in_worker(db_path, source, rates) -> None:
         conn.close()
 
 
-def poll_sources(conn, sources, rates, db_path) -> None:
+def is_due(conn, source, now: datetime | None = None) -> bool:
+    """False for a once-a-day source that already ran today or whose hour has not come."""
+    if source.daily_at is None:
+        return True
+    local = (now or datetime.now(UTC)).astimezone(quiet.WARSAW)
+    key = f"daily_poll:{source.name}"
+    return local.time() >= source.daily_at and db.kv_get(conn, key) != local.date().isoformat()
+
+
+def _mark_daily_attempt(conn, source, now: datetime | None = None) -> None:
+    if source.daily_at is not None:
+        local = (now or datetime.now(UTC)).astimezone(quiet.WARSAW)
+        # Recorded even when the poll fails: a blocked site is not hammered every cycle.
+        db.kv_set(conn, f"daily_poll:{source.name}", local.date().isoformat())
+
+
+def poll_sources(conn, sources, rates, db_path, now: datetime | None = None) -> None:
     """Poll all sources; independent sites run in parallel threads.
 
     Fetching is limited by the polite per-host delay, so a slow catch-up on one site
@@ -153,6 +169,10 @@ def poll_sources(conn, sources, rates, db_path) -> None:
     one request per delay. E-mail sources share one mailbox and the caller's
     connection, so they run afterwards in the calling thread.
     """
+    due = [s for s in sources if is_due(conn, s, now)]
+    for source in due:
+        _mark_daily_attempt(conn, source, now)
+    sources = due
     parallel = [s for s in sources if s.thread_safe]
     serial = [s for s in sources if not s.thread_safe]
     if len(parallel) > 1:

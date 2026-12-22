@@ -89,3 +89,43 @@ def test_delay_is_kept_per_host(monkeypatch):
     client.get_text("https://b.example/1")  # other host: no wait
     client.get_text("https://a.example/2")  # same host again: waits the full delay
     assert sleeps == [1.0]
+
+
+def test_daily_source_runs_once_after_its_hour(tmp_path):
+    from datetime import UTC, datetime, time
+
+    from offers_agent.sources.base import Source
+
+    class Daily(Source):
+        name = "daily"
+        daily_at = time(20, 0)
+        calls = 0
+
+        def discover(self):
+            Daily.calls += 1
+            return ["u1"]
+
+        def fetch(self, url):
+            return None
+
+    path = tmp_path / "t.db"
+    conn = db.connect(path)
+    source = Daily(client=None)
+    # Warsaw is UTC+1 in December: 18:59 UTC = 19:59, 19:00 UTC = 20:00.
+    before = datetime(2026, 12, 22, 18, 59, tzinfo=UTC)
+    evening = datetime(2026, 12, 22, 19, 0, tzinfo=UTC)
+    later = datetime(2026, 12, 22, 21, 30, tzinfo=UTC)
+    next_day = datetime(2026, 12, 23, 19, 5, tzinfo=UTC)
+
+    for now in (before, evening, later, next_day):
+        cli.poll_sources(conn, [source], {}, path, now=now)
+
+    assert Daily.calls == 2  # 22nd at 20:00 and 23rd at 20:05; not before, not twice
+
+
+def test_eldorado_is_a_daily_evening_source():
+    from datetime import time
+
+    from offers_agent.sources.czyjesteldorado import CzyJestEldorado
+
+    assert CzyJestEldorado.daily_at == time(20, 0)

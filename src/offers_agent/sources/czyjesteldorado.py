@@ -11,6 +11,7 @@ are re-read every few hours to notice offers that expired or were backfilled.
 import re
 import time
 from collections.abc import Callable
+from datetime import time as day_time
 
 from offers_agent.models import Offer
 from offers_agent.sources.base import Source
@@ -26,6 +27,9 @@ OLD_PART_REFRESH_SECONDS = 6 * 3600
 
 class CzyJestEldorado(Source):
     name = "czyjesteldorado"
+    # Once a day in the evening: the site is behind Cloudflare, which blocked more
+    # frequent polling.
+    daily_at = day_time(20, 0)
 
     def __init__(self, client, clock: Callable[[], float] = time.monotonic) -> None:
         super().__init__(client)

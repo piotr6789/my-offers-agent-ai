@@ -1,6 +1,8 @@
 """Shared HTTP client: honest user agent, timeouts, polite delay between requests."""
 
+import threading
 import time
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -8,11 +10,17 @@ USER_AGENT = "offers-agent/0.1 (personal job-search assistant; low-rate)"
 
 
 class PoliteClient:
-    """httpx wrapper that waits `delay` seconds between consecutive requests."""
+    """httpx wrapper that keeps `delay` seconds between consecutive requests to one host.
+
+    The spacing is per host and counted from the start of the previous request, so
+    each site still sees at most one request per `delay`, while sources on different
+    sites can be polled in parallel threads without waiting for each other.
+    """
 
     def __init__(self, delay: float = 1.0, timeout: float = 30.0) -> None:
         self._delay = delay
-        self._last = 0.0
+        self._next_slot: dict[str, float] = {}
+        self._lock = threading.Lock()
         self._http = httpx.Client(
             timeout=timeout,
             follow_redirects=True,
@@ -20,13 +28,15 @@ class PoliteClient:
         )
 
     def _get(self, url: str, headers: dict | None = None) -> httpx.Response:
-        wait = self._delay - (time.monotonic() - self._last)
-        if wait > 0:
-            time.sleep(wait)
-        try:
-            resp = self._http.get(url, headers=headers)
-        finally:
-            self._last = time.monotonic()
+        host = urlsplit(url).netloc
+        with self._lock:
+            # Reserve the next free slot for this host, then sleep outside the lock.
+            now = time.monotonic()
+            start = max(now, self._next_slot.get(host, 0.0))
+            self._next_slot[host] = start + self._delay
+        if start > now:
+            time.sleep(start - now)
+        resp = self._http.get(url, headers=headers)
         if resp.status_code != 304:
             resp.raise_for_status()
         return resp

@@ -4,6 +4,7 @@ import argparse
 import logging
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from html import escape
 
@@ -16,6 +17,7 @@ from offers_agent.models import OfferStatus
 from offers_agent.notify.format import format_offer
 from offers_agent.notify.telegram import TelegramClient, TelegramError
 from offers_agent.pipeline import (
+    backfill_keys,
     deliver_pending,
     poll_source,
     reconsider_rejected,
@@ -119,21 +121,55 @@ def _morning_digest(conn, telegram: TelegramClient) -> None:
     db.kv_set(conn, DIGEST_KEY, end.isoformat())
 
 
+def _poll_one(conn, source, rates) -> None:
+    try:
+        stats = poll_source(conn, source, rates)
+    except Exception as exc:
+        # One broken source (network or a changed page layout) must not stop the
+        # others; repeated failures raise a health alert.
+        log.error(
+            "%s: poll failed: %s", source.name, exc,
+            exc_info=not isinstance(exc, httpx.HTTPError),
+        )
+        db.record_poll(conn, source.name, error=f"{type(exc).__name__}: {exc}")
+        return
+    log.info("%s", stats)
+
+
+def _poll_in_worker(db_path, source, rates) -> None:
+    """Poll one source on its own database connection (SQLite handles are per thread)."""
+    conn = db.connect(db_path)
+    try:
+        _poll_one(conn, source, rates)
+    finally:
+        conn.close()
+
+
+def poll_sources(conn, sources, rates, db_path) -> None:
+    """Poll all sources; independent sites run in parallel threads.
+
+    Fetching is limited by the polite per-host delay, so a slow catch-up on one site
+    (e.g. after downtime) must not make the others wait. Each site still gets at most
+    one request per delay. E-mail sources share one mailbox and the caller's
+    connection, so they run afterwards in the calling thread.
+    """
+    parallel = [s for s in sources if s.thread_safe]
+    serial = [s for s in sources if not s.thread_safe]
+    if len(parallel) > 1:
+        # Idempotent bookkeeping done once here instead of in every worker.
+        backfill_keys(conn)
+        with ThreadPoolExecutor(max_workers=len(parallel), thread_name_prefix="poll") as pool:
+            for future in [pool.submit(_poll_in_worker, db_path, s, rates) for s in parallel]:
+                future.result()
+    else:
+        serial = sources
+    for source in serial:
+        _poll_one(conn, source, rates)
+
+
 def _run_cycle(conn, sources, telegram: TelegramClient | None, scorer, settings) -> None:
     rates = exchange_rates(conn)
-    for source in sources:
-        try:
-            stats = poll_source(conn, source, rates)
-        except Exception as exc:
-            # One broken source (network or a changed page layout) must not stop the
-            # others; repeated failures raise a health alert.
-            log.error(
-                "%s: poll failed: %s", source.name, exc,
-                exc_info=not isinstance(exc, httpx.HTTPError),
-            )
-            db.record_poll(conn, source.name, error=f"{type(exc).__name__}: {exc}")
-            continue
-        log.info("%s", stats)
+    poll_sources(conn, sources, rates, settings.db_path)
     if telegram is None:
         return
     max_calls = settings.max_llm_calls_per_day

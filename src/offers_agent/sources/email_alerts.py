@@ -441,6 +441,8 @@ class EmailAlertSource(Source):
     baseline_on_first_run = False
     # Most polls find no new e-mail; that is normal, not a broken source.
     empty_listing_is_error = False
+    # Uses the caller's database connection and one shared IMAP mailbox.
+    thread_safe = False
 
     def __init__(self, client: PoliteClient, mailbox: Mailbox, conn: sqlite3.Connection) -> None:
         super().__init__(client)

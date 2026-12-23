@@ -115,6 +115,22 @@ MIGRATIONS = [
 ]
 
 
+# Without these, the per-cycle queries scan the whole `offers` table (~50 MB with the
+# descriptions). On Docker Desktop's Windows bind mount that read runs at a few MB/s:
+# one dedup lookup took minutes and the first cycle after a start took over an hour.
+INDEXES = [
+    "CREATE INDEX IF NOT EXISTS offers_company_key ON offers (company_key)",
+    "CREATE INDEX IF NOT EXISTS sightings_offer_id ON sightings (offer_id)",
+    # Partial indexes: tiny, they hold only the few rows the poller is waiting on.
+    "CREATE INDEX IF NOT EXISTS offers_open ON offers (id)"
+    " WHERE filter_reason IS NULL AND notified_at IS NULL",
+    "CREATE INDEX IF NOT EXISTS offers_missing_keys ON offers (id)"
+    " WHERE company_key = '' OR title_key = ''",
+    "CREATE INDEX IF NOT EXISTS offers_needs_refresh ON offers (id) WHERE needs_refresh = 1",
+    "CREATE INDEX IF NOT EXISTS offers_scored_at ON offers (scored_at)",
+]
+
+
 def connect(db_path: Path) -> sqlite3.Connection:
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(db_path, timeout=30)
@@ -127,7 +143,8 @@ def connect(db_path: Path) -> sqlite3.Connection:
         existing = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
         if column not in existing:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
-    conn.execute("CREATE INDEX IF NOT EXISTS offers_company_key ON offers (company_key)")
+    for statement in INDEXES:
+        conn.execute(statement)
     conn.commit()
     return conn
 

@@ -403,3 +403,31 @@ def test_stale_email_source_says_what_to_check(conn, recorded, expected):
     inbox = Inbox()
     health.check_sources(conn, inbox, ["indeed"], now=later)
     assert expected in inbox.texts[0]
+
+
+def test_poller_is_healthy_right_after_start_despite_old_last_cycle(conn):
+    health.cycle_finished(conn, None, 15)
+    old = datetime.now(UTC) - timedelta(hours=10)  # the PC was off overnight
+    db.kv_set(conn, health.LAST_CYCLE_KEY, old.isoformat())
+    assert health.poller_stalled(conn) is not None  # without a start record: "stalled"
+
+    health.poller_started(conn)
+
+    assert health.poller_stalled(conn) is None  # first cycle is catching up, not stuck
+
+
+def test_first_cycle_hanging_after_start_is_still_detected(conn):
+    health.cycle_finished(conn, None, 15)
+    started = datetime.now(UTC)
+    health.poller_started(conn, now=started)
+    db.kv_set(conn, health.LAST_CYCLE_KEY, (started - timedelta(hours=10)).isoformat())
+
+    assert health.poller_stalled(conn, now=started + timedelta(minutes=40)) is None
+    assert health.poller_stalled(conn, now=started + timedelta(minutes=46)) is not None
+
+
+def test_finished_cycle_after_start_resets_silence(conn):
+    started = datetime.now(UTC) - timedelta(hours=2)
+    health.poller_started(conn, now=started)
+    health.cycle_finished(conn, None, 15)  # a cycle finished just now
+    assert health.poller_stalled(conn) is None

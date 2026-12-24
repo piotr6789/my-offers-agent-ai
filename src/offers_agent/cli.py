@@ -301,6 +301,8 @@ def cmd_poll(args: argparse.Namespace) -> int:
     names = args.source or source_names(settings)
     client = PoliteClient(delay=args.delay)
     conn = db.connect(settings.db_path)
+    if args.loop:
+        health.poller_started(conn)
     sources = build_sources(names, settings, client, conn)
     if not settings.email_alerts_enabled:
         log.warning("GMAIL_ADDRESS / GMAIL_APP_PASSWORD not set: e-mail alerts are skipped")

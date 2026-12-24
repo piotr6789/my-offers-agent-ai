@@ -33,6 +33,9 @@ services:
       interval: 5m
       timeout: 30s
       start_period: 1h
+      # Probe every 10 s while starting (instead of waiting a full interval) so the
+      # container turns healthy right after the poller reports it is running.
+      start_interval: 10s
 
   bot:
     build: .

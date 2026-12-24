@@ -47,6 +47,7 @@ LLM_FAIL_THRESHOLD = 3
 BUDGET_WARN_SHARE = 0.8
 
 LAST_CYCLE_KEY = "last_cycle_at"
+STARTED_KEY = "poller_started_at"
 INTERVAL_KEY = "poll_interval_min"
 CYCLE_FAILS_KEY = "cycle_failures"
 LLM_FAILS_KEY = "llm_failing_cycles"
@@ -186,6 +187,16 @@ def _stale_cause(conn: sqlite3.Connection, name: str, now: datetime, limit: time
 
 # --- poll loop --------------------------------------------------------------------
 
+def poller_started(conn: sqlite3.Connection, now: datetime | None = None) -> None:
+    """Record that the poller process just started.
+
+    The first cycle after a start can take minutes (catching up on offers missed while
+    the agent was down). Counting silence from the start keeps the healthcheck green
+    meanwhile, and still flags a first cycle that hangs for longer than the limit.
+    """
+    db.kv_set(conn, STARTED_KEY, (now or _now()).isoformat(timespec="seconds"))
+
+
 def cycle_finished(
     conn: sqlite3.Connection,
     notify: Notify | None,
@@ -219,10 +230,14 @@ def watchdog_limit(conn: sqlite3.Connection) -> timedelta:
 def poller_stalled(conn: sqlite3.Connection, now: datetime | None = None) -> timedelta | None:
     """How long the poller has been silent, if longer than allowed; None when healthy
     or when it has never run (nothing started yet)."""
-    last = _parse(db.kv_get(conn, LAST_CYCLE_KEY))
-    if last is None:
+    beats = [
+        t for t in (
+            _parse(db.kv_get(conn, LAST_CYCLE_KEY)), _parse(db.kv_get(conn, STARTED_KEY))
+        ) if t is not None
+    ]
+    if not beats:
         return None
-    silent = (now or _now()) - last
+    silent = (now or _now()) - max(beats)
     return silent if silent > watchdog_limit(conn) else None
 
 
